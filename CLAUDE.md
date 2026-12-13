@@ -22,13 +22,11 @@ Single test:
 
 ```bash
 vendor/bin/phpunit -c phpunit.xml.dist --filter SomeTest
-# bin/test-integration.sh ignores extra args, so call phpunit directly with the same env:
-WP_TESTS_DIR=/tmp/wordpress-tests-lib WC_PLUGIN_DIR=../woocommerce \
-  vendor/bin/phpunit -c phpunit.integration.xml.dist --filter CheckoutEnforcementIntegrationTest
+composer test:integration -- --filter CheckoutEnforcementIntegrationTest
 npx wp-scripts test-unit-js tests/js/admin.test.tsx
 ```
 
-Integration tests need the WP test library (`bin/install-wp-tests.sh`, sets `WP_TESTS_DIR`, default `/tmp/wordpress-tests-lib`) and a MySQL database. `WC_PLUGIN_DIR` defaults to the sibling `../woocommerce` directory; override it when running from a worktree. The PHP CLI runs with `output_buffering=0`, so tests that fire `admin_init` must unhook `wp_admin_headers`.
+Integration tests need only a MySQL server. `bin/test-integration.sh` downloads WordPress and WooCommerce into `.cache/test-env/` and creates the database; `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `WC_VERSION` and `WC_PLUGIN_DIR` override its defaults (see README). The test bootstrap installs WooCommerce and unhooks `wp_admin_headers`, which fails because the PHP CLI runs with `output_buffering=0`.
 
 ## Architecture
 

@@ -25,6 +25,17 @@ tests_add_filter(
 
 require_once $wordpress_tests_dir . '/includes/bootstrap.php';
 
+// A fresh database has no WooCommerce tables or roles such as shop_manager
+// until WooCommerce installs itself, which it only does in wp-admin.
+WC_Install::install();
+// WP_Roles::add_cap() saves the new capabilities but leaves the role objects
+// already loaded for this request without them, so load the roles again.
+wp_roles()->for_site();
+
+// The PHP CLI runs with output_buffering=0, so PHPUnit's output is already sent
+// when core's admin_init sends its Referrer-Policy header, and header() fails.
+remove_action( 'admin_init', 'wp_admin_headers' );
+
 // Each test runs inside one transaction that is rolled back afterwards. Code under test that
 // opens its own transaction would commit it and leak rows into later tests, so nest it as a savepoint.
 add_filter(

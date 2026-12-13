@@ -225,33 +225,26 @@ npm run build
 
 ### Integration tests
 
-`composer test:integration` runs the tests in `tests/integration` against real WordPress and WooCommerce. It needs:
-
-- a MySQL database the tests can wipe,
-- the WordPress test library, installed with `bin/install-wp-tests.sh`,
-- a WooCommerce checkout on disk.
-
-Install the test library once:
-
-```sh
-bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]
-```
-
-The script installs to `$WP_TESTS_DIR`, which defaults to `/tmp/wordpress-tests-lib`. Then run:
+`composer test:integration` runs the tests in `tests/integration` against real WordPress and WooCommerce. The only thing it needs is a MySQL server. The test database is wiped on every run, so don't point it at real data.
 
 ```sh
 composer test:integration
 ```
 
-`WC_PLUGIN_DIR` defaults to the `woocommerce` directory next to this plugin. Set it when WooCommerce lives somewhere else, for example when you work from a git worktree:
+`bin/test-integration.sh` does the setup on each run. It downloads WordPress core (the version matching `wp-phpunit` in `vendor/`) and WooCommerce into `.cache/test-env/`, writes the test config, creates the database if it is missing, and starts PHPUnit. CI runs the same command against WooCommerce 10.8.0 and the latest release.
+
+Set any of these to change the defaults:
+
+| Variable | Default |
+| --- | --- |
+| `DB_NAME` | `wordpress_test` |
+| `DB_USER` / `DB_PASSWORD` | `root` / `root` |
+| `DB_HOST` | `127.0.0.1:3306` |
+| `WC_VERSION` | `10.8.0`, or `latest-stable` |
+| `WC_PLUGIN_DIR` | unset: download `WC_VERSION`. Set it to test against a WooCommerce checkout on disk. |
+
+Arguments after `--` go to PHPUnit:
 
 ```sh
-WC_PLUGIN_DIR=/path/to/woocommerce composer test:integration
-```
-
-`composer test:integration` passes no extra arguments to PHPUnit. To run one test class, call PHPUnit directly with the same variables:
-
-```sh
-WP_TESTS_DIR=/tmp/wordpress-tests-lib WC_PLUGIN_DIR=../woocommerce \
-  vendor/bin/phpunit -c phpunit.integration.xml.dist --filter CheckoutEnforcementIntegrationTest
+DB_HOST=127.0.0.1:3307 composer test:integration -- --filter CheckoutEnforcementIntegrationTest
 ```
