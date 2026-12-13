@@ -38,6 +38,26 @@ final class AddressEntry {
 	 * @throws InvalidArgumentException When the address is incomplete or invalid.
 	 */
 	public static function from_fields( string $match_type, array $fields, array $countries ): self {
+		$entry = self::from_stored( $match_type, $fields );
+		if ( ! array_key_exists( $entry->canonical_value['country'], $countries ) ) {
+			throw new InvalidArgumentException( 'The country is not recognized by WooCommerce.' );
+		}
+
+		return $entry;
+	}
+
+	/**
+	 * Rebuilds an address entry from fields already stored on an entry.
+	 *
+	 * The country was checked against WooCommerce when the entry was created,
+	 * so it is not checked again. Use this to re-canonicalize stored entries.
+	 *
+	 * @param string                $match_type Address Match type.
+	 * @param array<string, string> $fields     Address fields.
+	 * @return self
+	 * @throws InvalidArgumentException When the address is incomplete or invalid.
+	 */
+	public static function from_stored( string $match_type, array $fields ): self {
 		if ( ! in_array( $match_type, array( 'billing_address', 'shipping_address' ), true ) ) {
 			throw new InvalidArgumentException( 'The address Match type is invalid.' );
 		}
@@ -51,13 +71,11 @@ final class AddressEntry {
 			'country'        => strtoupper( self::canonicalize_field( $fields['country'] ?? '' ) ),
 		);
 
-		foreach ( array( 'address_line_1', 'city', 'state', 'postcode', 'country' ) as $required_field ) {
+		// State is optional because many countries, such as GB, FR and DE, have none.
+		foreach ( array( 'address_line_1', 'city', 'postcode', 'country' ) as $required_field ) {
 			if ( '' === $canonical_value[ $required_field ] ) {
 				throw new InvalidArgumentException( 'The address is incomplete.' );
 			}
-		}
-		if ( ! array_key_exists( $canonical_value['country'], $countries ) ) {
-			throw new InvalidArgumentException( 'The country is not recognized by WooCommerce.' );
 		}
 
 		$entry                  = new self();
@@ -97,10 +115,15 @@ final class AddressEntry {
 	/**
 	 * Normalizes one structured address field.
 	 *
+	 * Lowercases with mbstring so that MÜNCHEN and münchen match. strtolower()
+	 * only folds ASCII letters.
+	 *
 	 * @param string $value Field value.
 	 * @return string
 	 */
 	private static function canonicalize_field( string $value ): string {
-		return strtolower( (string) preg_replace( '/\s+/', ' ', trim( $value ) ) );
+		$value = (string) preg_replace( '/\s+/', ' ', trim( $value ) );
+
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $value, 'UTF-8' ) : strtolower( $value );
 	}
 }
