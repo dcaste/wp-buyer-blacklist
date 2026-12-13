@@ -4,3 +4,4 @@ composer.lock
 tests/wp-tests-config.php
 .phpunit.result.cache
 /dist/
+.cache/

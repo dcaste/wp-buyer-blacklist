@@ -16,8 +16,6 @@ trait AdminInit {
 	 * @return void
 	 */
 	private function run_admin_init(): void {
-		// Core sends a Referrer-Policy header here, which fails once PHPUnit has printed output.
-		remove_action( 'admin_init', 'wp_admin_headers' );
 		// WooCommerce adds its privacy policy text on admin_init, which WordPress rejects outside wp-admin.
 		$this->setExpectedIncorrectUsage( 'wp_add_privacy_policy_content' );
 		do_action( 'admin_init' );

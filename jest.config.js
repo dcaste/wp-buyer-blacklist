@@ -11,5 +11,7 @@ module.exports = {
 		...baseConfig.transform,
 		'\\.mjs$': baseConfig.transform[ '\\.[jt]sx?$' ],
 	},
+	// bin/test-integration.sh downloads WooCommerce, with its own tests, into .cache/.
+	testPathIgnorePatterns: [ ...( baseConfig.testPathIgnorePatterns ?? [ '/node_modules/' ] ), '<rootDir>/.cache/' ],
 	transformIgnorePatterns: [ 'node_modules/(?!(.*/)?(uuid|@wordpress)/)' ],
 };
