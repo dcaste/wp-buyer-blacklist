@@ -128,4 +128,43 @@ class CsvImportIntegrationTest extends WP_UnitTestCase {
 			$statuses
 		);
 	}
+
+	/**
+	 * Exports formula-like values as text and imports them back unchanged.
+	 *
+	 * @return void
+	 */
+	public function test_export_neutralizes_formulas_and_import_restores_them(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		global $wpdb;
+		$repository = new EntryRepository( $wpdb, new AuditLog( $wpdb ), new BlockedAttemptLog( $wpdb ) );
+		$address    = array(
+			'address_line_1' => '=HYPERLINK("https://example.com")',
+			'address_line_2' => '-1',
+			'city'           => '@Testville',
+			'state'          => '+CA',
+			'postcode'       => '90210',
+			'country'        => 'US',
+		);
+		$this->assertTrue( $repository->create_address( AddressEntry::from_fields( 'billing_address', $address, WC()->countries->get_countries() ), '=1+1' ) );
+		$before = $repository->all()[0];
+
+		$csv = ( new CsvExporter( $wpdb ) )->export_csv();
+		$row = str_getcsv( explode( "\n", trim( $csv ) )[1] );
+
+		$this->assertSame( array( '\'=hyperlink("https://example.com")', '\'-1', '\'@testville', '\'+ca', '90210', 'US', '\'=1+1' ), array_slice( $row, 3, 7 ) );
+
+		$this->assertTrue( $repository->delete( (int) $before['id'] ) );
+		$validation = new WP_REST_Request( 'POST', '/wp-buyer-blacklist/v1/csv-import/validate' );
+		$validation->set_param( 'csv', $csv );
+		$validation = rest_do_request( $validation );
+		$this->assertSame( 1, $validation->get_data()['valid'] );
+		$confirmation = new WP_REST_Request( 'POST', '/wp-buyer-blacklist/v1/csv-import/confirm' );
+		$confirmation->set_param( 'token', $validation->get_data()['token'] );
+		$this->assertSame( 1, rest_do_request( $confirmation )->get_data()['created'] );
+
+		$after = $repository->all()[0];
+		$this->assertSame( $before['value'], $after['value'] );
+		$this->assertSame( '=1+1', $after['reason'] );
+	}
 }

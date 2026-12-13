@@ -11,6 +11,9 @@ use WP_Buyer_Blacklist\Storage\Schema;
 
 /**
  * Writes every Blacklist entry as an importable CSV document.
+ *
+ * Values that a spreadsheet would run as a formula are escaped with
+ * SpreadsheetCell, and CsvImport reverses that.
  */
 final class CsvExporter {
 
@@ -53,7 +56,7 @@ final class CsvExporter {
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
 		$entries = $this->database->get_results( "SELECT match_type, value, reason, is_active FROM {$this->table_name} ORDER BY id ASC", ARRAY_A );
 		foreach ( is_array( $entries ) ? $entries : array() as $entry ) {
-			fputcsv( $stream, $this->export_row( $entry ) );
+			fputcsv( $stream, array_map( array( SpreadsheetCell::class, 'escape' ), $this->export_row( $entry ) ) );
 		}
 		rewind( $stream );
 		$csv = stream_get_contents( $stream );

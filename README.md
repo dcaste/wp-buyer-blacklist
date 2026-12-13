@@ -136,7 +136,7 @@ The importer checks the whole file before it creates anything. **Import review**
 
 **Recent imports** lists past imports with the file name, entries found, entries imported, duplicates skipped and the outcome. There is no undo.
 
-**Export Blacklist entries.** Administrators can select **Export CSV** to download every entry, active and inactive. The file uses the same columns as the import, so you can import it into another store.
+**Export Blacklist entries.** Administrators can select **Export CSV** to download every entry, active and inactive. The file uses the same columns as the import, so you can import it into another store. A value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'` so spreadsheets show it as text instead of running it as a formula. Import removes that `'` again, so an exported file imports back unchanged.
 
 ### Settings
 
