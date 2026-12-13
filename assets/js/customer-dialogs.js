@@ -15,12 +15,20 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	const manageDialog = document.getElementById(
 		'wp-buyer-blacklist-manage-customer-dialog'
 	);
+	// Reads JSON from a data attribute, falling back when it is missing or malformed.
+	const parseData = ( value, fallback ) => {
+		try {
+			return JSON.parse( value || '' ) ?? fallback;
+		} catch {
+			return fallback;
+		}
+	};
 	document
 		.querySelectorAll( '.wp-buyer-blacklist-enroll-customer' )
 		.forEach( ( button ) =>
 			button.addEventListener( 'click', () => {
-				const buyer = JSON.parse( button.dataset.buyer || '{}' );
-				if ( ! buyer.id ) {
+				const buyer = parseData( button.dataset.buyer, {} );
+				if ( ! buyer.id || ! buyer.match_types ) {
 					return;
 				}
 				dialog.querySelector( '[name="customer_id"]' ).value = buyer.id;
@@ -58,7 +66,8 @@ document.addEventListener( 'DOMContentLoaded', () => {
 					option.disabled = ! buyer.match_types[ value ];
 					matchType.add( option );
 				} );
-				if ( ! matchType.value ) {
+				// A disabled option can still be the selected one, so check the option, not the value.
+				if ( matchType.options[ matchType.selectedIndex ]?.disabled ) {
 					matchType.selectedIndex = Array.from(
 						matchType.options
 					).findIndex( ( option ) => ! option.disabled );
@@ -74,9 +83,39 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	}
 	let entries = [];
 	let manageButton = null;
+	// Counts Buyer context requests so that only the latest one is shown.
+	let contextRequest = 0;
 	const selector = manageDialog.querySelector( 'select' );
 	const reason = manageDialog.querySelector( 'textarea' );
 	const result = manageDialog.querySelector( '[data-manage-result]' );
+	const context = manageDialog.querySelector( '[data-buyer-context]' );
+	const saveButton = manageDialog.querySelector( '[data-save-entry]' );
+	const toggleButton = manageDialog.querySelector( '[data-toggle-entry]' );
+	// Sends one change at a time, so clicks cannot race each other.
+	const send = async ( entry, data, apply ) => {
+		if ( ! entry || saveButton.disabled ) {
+			return;
+		}
+		saveButton.disabled = true;
+		toggleButton.disabled = true;
+		try {
+			await window.wp.apiFetch( {
+				path: `/wp-buyer-blacklist/v1/email-entries/${ entry.id }`,
+				method: 'PATCH',
+				data,
+			} );
+			apply();
+			showResult(
+				__( 'Blacklist entry updated.', 'wp-buyer-blacklist' ),
+				'success'
+			);
+		} catch ( error ) {
+			showResult( error.message, 'error' );
+		} finally {
+			saveButton.disabled = false;
+			toggleButton.disabled = false;
+		}
+	};
 	const showResult = ( message, status = '' ) => {
 		result.textContent = message;
 		result.classList.toggle( 'is-success', status === 'success' );
@@ -109,6 +148,9 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	};
 	// Keeps the Users-list row in step with changes made in the dialog.
 	const renderRow = () => {
+		if ( ! manageButton ) {
+			return;
+		}
 		manageButton.dataset.entries = JSON.stringify( entries );
 		const badge = manageButton.parentElement.querySelector(
 			'.wp-buyer-blacklist-status-badge'
@@ -143,31 +185,37 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	};
 	const renderEntry = async () => {
 		const entry = selected();
+		const request = ++contextRequest;
 		if ( ! entry ) {
+			context.textContent = '';
 			return;
 		}
 		reason.value = entry.reason;
-		manageDialog.querySelector( '[data-toggle-entry]' ).textContent =
+		toggleButton.textContent =
 			entry.is_active === '1'
 				? __( 'Deactivate', 'wp-buyer-blacklist' )
 				: __( 'Activate', 'wp-buyer-blacklist' );
 		showResult( '' );
+		context.textContent = __( 'Loading…', 'wp-buyer-blacklist' );
+		let text = '';
 		try {
-			const context = await window.wp.apiFetch( {
+			const response = await window.wp.apiFetch( {
 				path: `/wp-buyer-blacklist/v1/email-entries/${ entry.id }/buyer-context`,
 			} );
-			manageDialog.querySelector( '[data-buyer-context]' ).textContent =
-				context.buyer
-					? sprintf(
-							/* translators: 1: Buyer name, 2: Buyer ID. */
-							__( 'Current Buyer: %1$s (#%2$d)', 'wp-buyer-blacklist' ),
-							context.buyer.name,
-							context.buyer.id
-						)
-					: context.message;
+			text = response.buyer
+				? sprintf(
+						/* translators: 1: Buyer name, 2: Buyer ID. */
+						__( 'Current Buyer: %1$s (#%2$d)', 'wp-buyer-blacklist' ),
+						response.buyer.name,
+						response.buyer.id
+					)
+				: response.message ?? '';
 		} catch {
-			manageDialog.querySelector( '[data-buyer-context]' ).textContent =
-				'';
+			text = '';
+		}
+		// Another entry was selected while this one loaded.
+		if ( request === contextRequest ) {
+			context.textContent = text;
 		}
 	};
 	document
@@ -175,7 +223,8 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		.forEach( ( button ) =>
 			button.addEventListener( 'click', () => {
 				manageButton = button;
-				entries = JSON.parse( button.dataset.entries || '[]' );
+				const loaded = parseData( button.dataset.entries, [] );
+				entries = Array.isArray( loaded ) ? loaded : [];
 				selector.value = '';
 				renderOptions();
 				renderEntry();
@@ -183,46 +232,22 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			} )
 		);
 	selector.addEventListener( 'change', renderEntry );
-	manageDialog
-		.querySelector( '[data-save-entry]' )
-		.addEventListener( 'click', async () => {
-			const entry = selected();
-			try {
-				await window.wp.apiFetch( {
-					path: `/wp-buyer-blacklist/v1/email-entries/${ entry.id }`,
-					method: 'PATCH',
-					data: { reason: reason.value },
-				} );
-				entry.reason = reason.value;
-				renderRow();
-				showResult(
-						__( 'Blacklist entry updated.', 'wp-buyer-blacklist' ),
-						'success'
-					);
-			} catch ( error ) {
-				showResult( error.message, 'error' );
-			}
+	saveButton.addEventListener( 'click', () => {
+		const entry = selected();
+		const value = reason.value;
+		send( entry, { reason: value }, () => {
+			entry.reason = value;
+			renderRow();
 		} );
-	manageDialog
-		.querySelector( '[data-toggle-entry]' )
-		.addEventListener( 'click', async () => {
-			const entry = selected();
-			try {
-				await window.wp.apiFetch( {
-					path: `/wp-buyer-blacklist/v1/email-entries/${ entry.id }`,
-					method: 'PATCH',
-					data: { is_active: entry.is_active !== '1' },
-				} );
-				entry.is_active = entry.is_active === '1' ? '0' : '1';
-				renderOptions();
-				renderRow();
-				renderEntry();
-				showResult(
-						__( 'Blacklist entry updated.', 'wp-buyer-blacklist' ),
-						'success'
-					);
-			} catch ( error ) {
-				showResult( error.message, 'error' );
-			}
+	} );
+	toggleButton.addEventListener( 'click', () => {
+		const entry = selected();
+		const active = entry?.is_active !== '1';
+		send( entry, { is_active: active }, () => {
+			entry.is_active = active ? '1' : '0';
+			renderOptions();
+			renderRow();
+			renderEntry();
 		} );
+	} );
 } );

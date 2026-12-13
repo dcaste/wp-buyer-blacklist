@@ -187,4 +187,118 @@ describe( 'customer dialogs', () => {
 		expect( result.classList ).toContain( 'is-error' );
 		expect( result.classList ).not.toContain( 'is-success' );
 	} );
+
+	const twoEntries = [
+		{
+			id: '3',
+			match_type: 'email',
+			value: 'buyer@example.com',
+			reason: 'Fraud',
+			is_active: '1',
+		},
+		{
+			id: '4',
+			match_type: 'customer_id',
+			value: '7',
+			reason: 'Chargeback',
+			is_active: '1',
+		},
+	];
+	const openManage = ( entries, apiFetch ) => {
+		window.wp = { i18n: require( '@wordpress/i18n' ), apiFetch };
+		require( '../../assets/js/customer-dialogs' );
+		document.body.innerHTML = `<button type="button" class="wp-buyer-blacklist-manage-customer" data-entries='${ entries }'>Manage</button>${ dialogs }`;
+		document.dispatchEvent( new window.Event( 'DOMContentLoaded' ) );
+		document.querySelector( '.wp-buyer-blacklist-manage-customer' ).click();
+	};
+	const flush = () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+
+	it( 'selects the first available Match type when email is unavailable', () => {
+		window.wp = { i18n: require( '@wordpress/i18n' ) };
+		require( '../../assets/js/customer-dialogs' );
+		const noEmail = {
+			...buyer,
+			match_types: { ...buyer.match_types, email: false },
+		};
+		document.body.innerHTML = dialogs.replace(
+			`data-buyer='${ JSON.stringify( buyer ) }'`,
+			`data-buyer='${ JSON.stringify( noEmail ) }'`
+		);
+		document.dispatchEvent( new window.Event( 'DOMContentLoaded' ) );
+
+		document.querySelector( '.wp-buyer-blacklist-enroll-customer' ).click();
+
+		expect( document.querySelector( '[name="match_type"]' ).value ).toBe(
+			'customer_id'
+		);
+	} );
+
+	it( 'shows only the Buyer context of the entry selected last', async () => {
+		const pending = {};
+		openManage(
+			JSON.stringify( twoEntries ),
+			jest.fn(
+				( { path } ) =>
+					new Promise( ( resolve ) => {
+						pending[ path.split( '/' )[ 4 ] ] = resolve;
+					} )
+			)
+		);
+		const context = document.querySelector( '[data-buyer-context]' );
+		expect( context.textContent ).toBe( 'Loading…' );
+		const selector = document.querySelector(
+			'#wp-buyer-blacklist-manage-customer-dialog select'
+		);
+		selector.value = '4';
+		selector.dispatchEvent( new window.Event( 'change' ) );
+
+		pending[ '4' ]( { buyer: null, message: 'Second entry' } );
+		await flush();
+		pending[ '3' ]( { buyer: null, message: 'First entry' } );
+		await flush();
+
+		expect( context.textContent ).toBe( 'Second entry' );
+	} );
+
+	it( 'sends one update at a time', async () => {
+		let finish = () => {};
+		const apiFetch = jest.fn( ( { method } ) =>
+			method === 'PATCH'
+				? new Promise( ( resolve ) => {
+						finish = resolve;
+				  } )
+				: Promise.resolve( { buyer: null } )
+		);
+		openManage( JSON.stringify( twoEntries ), apiFetch );
+		const save = document.querySelector( '[data-save-entry]' );
+
+		save.click();
+		save.click();
+		document.querySelector( '[data-toggle-entry]' ).click();
+		expect(
+			apiFetch.mock.calls.filter( ( [ options ] ) => options.method === 'PATCH' )
+		).toHaveLength( 1 );
+		finish( {} );
+		await flush();
+
+		expect( save.disabled ).toBe( false );
+	} );
+
+	it( 'opens without entries when the entries data is malformed', () => {
+		openManage( '{not json', jest.fn( () => Promise.resolve( {} ) ) );
+		const manageDialog = document.getElementById(
+			'wp-buyer-blacklist-manage-customer-dialog'
+		);
+
+		expect( manageDialog.showModal ).toHaveBeenCalled();
+		expect( manageDialog.querySelector( 'select' ).options ).toHaveLength(
+			0
+		);
+		// With no entry selected, Save and the toggle send nothing.
+		manageDialog.querySelector( '[data-save-entry]' ).click();
+		manageDialog.querySelector( '[data-toggle-entry]' ).click();
+		expect( window.wp.apiFetch ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { method: 'PATCH' } )
+		);
+	} );
 } );
