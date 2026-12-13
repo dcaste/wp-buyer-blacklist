@@ -83,7 +83,7 @@ The plugin page is **WooCommerce > Buyer Blacklist**. It has three tabs: **Manag
 
 The top of the tab shows four totals: **Total entries**, **Active entries**, **Inactive entries** and **Blocked attempts**.
 
-**Add new Blacklist entry.** Choose a **Match type**: **Email**, **Billing address** or **Shipping address**. An email needs the full address. An address needs **Address line 1**, **City**, **State**, **Postcode** and a two-letter **Country** code such as `US`. **Address line 2** is optional. **Reason** is required. It is a note for other operators. Select **Add entry**.
+**Add new Blacklist entry.** Choose a **Match type**: **Email**, **Billing address** or **Shipping address**. An email needs the full address. An address needs **Address line 1**, **City**, **Postcode** and a two-letter **Country** code such as `US`. **State** and **Address line 2** are optional; leave **State** empty for countries without one, such as `GB` or `DE`. **Reason** is required. It is a note for other operators. Select **Add entry**.
 
 Manual entry has no Customer ID option. See [Rules to be aware of](#rules-to-be-aware-of).
 
@@ -127,7 +127,7 @@ match_type,email,customer_id,address_line_1,address_line_2,city,state,postcode,c
 ```
 
 - `match_type` is required on every row: `email`, `customer_id`, `billing_address` or `shipping_address`.
-- An `email` row needs `email`. A `customer_id` row needs the ID of an existing Customer. An address row needs `address_line_1`, `city`, `state`, `postcode` and `country`. `address_line_2` is optional.
+- An `email` row needs `email`. A `customer_id` row needs the ID of an existing Customer. An address row needs `address_line_1`, `city`, `postcode` and `country`. `state` and `address_line_2` are optional.
 - A blank `reason` becomes `Imported blacklist entry`.
 - A blank `status` becomes `active`. The other allowed value is `inactive`.
 - Column order doesn't matter, and the importer ignores unknown columns. Files with a byte-order mark or CRLF line endings are accepted, and blank rows are skipped.
@@ -156,7 +156,7 @@ Select **Save changes** to save. **Reset to defaults** asks for confirmation, th
 
 **Email matching is literal.** Emails are compared after trimming surrounding spaces and ignoring case. Nothing else is normalized. `Buyer@Example.com` matches `buyer@example.com`, but `buyer+shop@example.com` and Gmail dot variants such as `b.uyer@gmail.com` are different identities.
 
-**Address matching needs a complete address.** An address matches only when address line 1, city, state, postcode and country are all present at checkout. Fields are compared after trimming, collapsing repeated spaces and ignoring case. Address line 2 counts too, so `Apt 4` against an empty line 2 is not a match. The plugin does not treat abbreviations, accents or postcode formats as equal. `Main St` and `Main Street` are different addresses.
+**Address matching needs a complete address.** An address matches only when address line 1, city, postcode and country are all present at checkout. Fields are compared after trimming, collapsing repeated spaces and ignoring case, including accented capitals, so `MÜNCHEN` and `München` match. State and address line 2 count too, so `Apt 4` against an empty line 2 is not a match. The plugin does not treat abbreviations, accents or postcode formats as equal. `Main St` and `Main Street` are different addresses.
 
 **Customer ID comes from existing Customers.** The manual entry form does not offer Customer ID. Create those entries from the Users or Orders screens, or by CSV import with the ID of an existing Customer. A Customer ID entry only matches a Buyer who checks out logged in to that account. If the same person checks out as a guest, only an email or address entry will catch them.
 

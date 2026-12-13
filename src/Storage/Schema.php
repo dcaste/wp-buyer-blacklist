@@ -7,7 +7,9 @@
 
 namespace WP_Buyer_Blacklist\Storage;
 
+use InvalidArgumentException;
 use WP_Buyer_Blacklist\Enforcement\BlockedAttemptRetention;
+use WP_Buyer_Blacklist\Entries\AddressEntry;
 
 /**
  * Names, creates and removes the plugin tables.
@@ -17,7 +19,7 @@ final class Schema {
 	/**
 	 * Current database schema version.
 	 */
-	private const DATABASE_VERSION = '4';
+	private const DATABASE_VERSION = '5';
 
 	/**
 	 * Blacklist entries table, without the WordPress prefix.
@@ -138,7 +140,58 @@ final class Schema {
 			PRIMARY KEY  (id)
 		) {$charset_collate};"
 		);
+		$this->recanonicalize_address_entries();
 		update_option( 'wp_buyer_blacklist_database_version', self::DATABASE_VERSION );
+	}
+
+	/**
+	 * Recomputes the Canonical value of stored address entries.
+	 *
+	 * Version 5 lowercases non-ASCII letters, so an entry stored as MÜNCHEN
+	 * would no longer match a checkout until it is rewritten. An entry whose
+	 * new value already belongs to another entry is left as it is: that other
+	 * entry blocks the same Buyer.
+	 *
+	 * @return void
+	 */
+	private function recanonicalize_address_entries(): void {
+		$table = $this->database->prefix . self::ENTRIES_TABLE;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One-off upgrade over the plugin's own table, whose name uses only the WordPress prefix.
+		$rows = $this->database->get_results( "SELECT id, match_type, canonical_value, canonical_hash FROM {$table} WHERE match_type IN ('billing_address', 'shipping_address')", ARRAY_A );
+
+		foreach ( $rows as $row ) {
+			$fields = json_decode( (string) $row['canonical_value'], true );
+			if ( ! is_array( $fields ) ) {
+				continue;
+			}
+			try {
+				$entry = AddressEntry::from_stored( (string) $row['match_type'], $fields );
+			} catch ( InvalidArgumentException $exception ) {
+				continue;
+			}
+			$hash = $entry->canonical_hash();
+			if ( $hash === $row['canonical_hash'] ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One-off upgrade over the plugin's own table, whose name uses only the WordPress prefix.
+			$taken = $this->database->get_var( $this->database->prepare( "SELECT id FROM {$table} WHERE match_type = %s AND canonical_hash = %s", $row['match_type'], $hash ) );
+			if ( null !== $taken ) {
+				continue;
+			}
+			$value = (string) wp_json_encode( $entry->canonical_value() );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off upgrade over the plugin's own table.
+			$this->database->update(
+				$table,
+				array(
+					'value'           => $value,
+					'canonical_value' => $value,
+					'canonical_hash'  => $hash,
+				),
+				array( 'id' => (int) $row['id'] ),
+				array( '%s', '%s', '%s' ),
+				array( '%d' )
+			);
+		}
 	}
 
 	/**
