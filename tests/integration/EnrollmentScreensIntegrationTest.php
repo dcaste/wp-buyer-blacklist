@@ -61,7 +61,8 @@ class EnrollmentScreensIntegrationTest extends WP_UnitTestCase {
 	 */
 	public function test_customer_profile_shows_an_enrollment_link(): void {
 		$customer = new WP_User( self::factory()->user->create( array( 'role' => 'customer' ) ) );
-		$link     = '<tr><th>Buyer Blacklist</th><td><a href="http://example.org/wp-admin/admin.php?page=wp-buyer-blacklist-enroll&amp;source_type=customer&amp;source_ids%5B0%5D=' . $customer->ID . '">Enroll in Blacklist</a></td></tr>';
+		// The profile hooks fire between tables, so the section brings its own table.
+		$link = '<h2>Buyer Blacklist</h2><table class="form-table" role="presentation"><tr><th scope="row">Blacklist entry</th><td><a href="http://example.org/wp-admin/admin.php?page=wp-buyer-blacklist-enroll&amp;source_type=customer&amp;source_ids%5B0%5D=' . $customer->ID . '">Enroll in Blacklist</a></td></tr></table>';
 
 		foreach ( array( 'show_user_profile', 'edit_user_profile' ) as $hook ) {
 			ob_start();
