@@ -162,7 +162,7 @@ Select **Save changes** to save. **Reset to defaults** asks for confirmation, th
 
 **Every identity at checkout is checked.** The plugin checks the billing email, the logged-in Customer ID, the billing address and the shipping address. Any active match blocks the order. An inactive entry never blocks.
 
-**Only storefront checkout is blocked.** The plugin blocks classic checkout, the Checkout block, Store API checkout, and Agentic Commerce checkout when your WooCommerce version provides it. It does not block:
+**Only storefront checkout is blocked.** The plugin blocks classic checkout, the Checkout block, Store API checkout, and Agentic Commerce checkout when your WooCommerce version provides it. It also blocks payment of an existing order on the pay-for-order page, even when staff created that order. It does not block:
 
 - orders that staff create or edit in wp-admin,
 - subscription renewals,

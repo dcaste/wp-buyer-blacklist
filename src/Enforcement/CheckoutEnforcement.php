@@ -11,7 +11,8 @@ use WP_Buyer_Blacklist\Settings\BuyerBlockMessage;
 use WP_Error;
 
 /**
- * Blocks matching Buyers at classic checkout and before Store API payment.
+ * Blocks matching Buyers at classic checkout, before Store API payment and on
+ * the pay-for-order page.
  */
 final class CheckoutEnforcement {
 
@@ -80,6 +81,7 @@ final class CheckoutEnforcement {
 	public function register(): void {
 		add_action( 'woocommerce_after_checkout_validation', array( $this, 'validate_classic_checkout' ), 10, 2 );
 		add_action( 'woocommerce_checkout_validate_order_before_payment', array( $this, 'validate_store_api_checkout' ), 10, 2 );
+		add_action( 'woocommerce_before_pay_action', array( $this, 'validate_order_pay' ) );
 	}
 
 	/**
@@ -113,6 +115,37 @@ final class CheckoutEnforcement {
 	 * @return void
 	 */
 	public function validate_store_api_checkout( \WC_Order $order, WP_Error $errors ): void {
+		$this->block_order_if_any( $order, $errors );
+	}
+
+	/**
+	 * Blocks a matching Buyer paying an existing order on the pay-for-order page.
+	 *
+	 * The Store API route for existing orders already runs
+	 * validate_store_api_checkout(). The classic page has no WP_Error to fill,
+	 * so the block becomes an error notice, which stops WooCommerce before it
+	 * calls the payment gateway.
+	 *
+	 * @param \WC_Order $order Order being paid.
+	 * @return void
+	 */
+	public function validate_order_pay( \WC_Order $order ): void {
+		$errors = new WP_Error();
+		$this->block_order_if_any( $order, $errors );
+
+		foreach ( $errors->get_error_messages() as $message ) {
+			wc_add_notice( $message, 'error' );
+		}
+	}
+
+	/**
+	 * Checks an order's Buyer details against every Match type.
+	 *
+	 * @param \WC_Order $order  Order being placed or paid.
+	 * @param WP_Error  $errors Validation errors.
+	 * @return void
+	 */
+	private function block_order_if_any( \WC_Order $order, WP_Error $errors ): void {
 		$read      = static fn( string $key ): mixed => $order->{'get_' . $key}();
 		$countries = WC()->countries->get_countries();
 

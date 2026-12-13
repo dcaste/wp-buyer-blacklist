@@ -81,6 +81,70 @@ class CheckoutEnforcementIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Blocks payment of an existing order on the pay-for-order page for every Match type.
+	 *
+	 * @dataProvider blocking_match_types
+	 *
+	 * @param string $match_type Match type of the seeded entry.
+	 * @return void
+	 */
+	public function test_order_pay_blocks_a_matching_entry( string $match_type ): void {
+		$this->seed_entry( $match_type );
+
+		$this->assertSame( array( self::DEFAULT_MESSAGE ), $this->validate_order_pay() );
+	}
+
+	/**
+	 * Stops the classic pay-for-order form before WooCommerce calls the gateway.
+	 *
+	 * @return void
+	 */
+	public function test_order_pay_form_does_not_take_payment_from_a_blocked_buyer(): void {
+		global $wp;
+
+		$this->seed_entry( 'email' );
+		$entry_id = (int) $this->entries->all()[0]['id'];
+		$order    = $this->order();
+		$order->set_status( 'pending' );
+		$order->set_total( '10.00' );
+		$order->save();
+		$processed = false;
+		$gateway   = static function () use ( &$processed ): void {
+			$processed = true;
+		};
+		add_action( 'woocommerce_before_pay_action', $gateway, 20 );
+
+		$wp->query_vars['order-pay'] = $order->get_id();
+		$_GET['key']                 = $order->get_order_key();
+		$_POST['woocommerce_pay']    = '1';
+		$_POST['payment_method']     = 'cod';
+		$_REQUEST['_wpnonce']        = wp_create_nonce( 'woocommerce-pay' );
+		wc_clear_notices();
+
+		WC_Form_Handler::pay_action();
+		ob_end_clean();
+		unset( $wp->query_vars['order-pay'], $_GET['key'], $_POST['woocommerce_pay'], $_POST['payment_method'], $_REQUEST['_wpnonce'] );
+		remove_action( 'woocommerce_before_pay_action', $gateway, 20 );
+
+		$this->assertTrue( $processed, 'The pay-for-order form reached woocommerce_before_pay_action.' );
+		$this->assertContains( self::DEFAULT_MESSAGE, wp_list_pluck( wc_get_notices( 'error' ), 'notice' ) );
+		$this->assertTrue( wc_get_order( $order->get_id() )->needs_payment() );
+		$this->assertCount( 1, ( new BlockedAttemptLog( $GLOBALS['wpdb'] ) )->blocked_attempts( $entry_id ) );
+		wc_clear_notices();
+	}
+
+	/**
+	 * Lets a permitted Buyer pay an existing order.
+	 *
+	 * @return void
+	 */
+	public function test_order_pay_passes_without_a_matching_entry(): void {
+		$this->assertTrue( $this->entries->create( EmailEntry::from_email( 'someone-else@example.com' ), 'Fraud' ) );
+
+		$this->assertSame( array(), $this->validate_order_pay() );
+	}
+
+	/**
 	 * Provides the Match types checkout enforces.
 	 *
 	 * @return array<string, array{string}>
@@ -265,6 +329,35 @@ class CheckoutEnforcementIntegrationTest extends WP_UnitTestCase {
 	 * @return WP_Error Validation errors.
 	 */
 	private function validate_store_api_checkout(): WP_Error {
+		$errors = new WP_Error();
+
+		do_action( 'woocommerce_checkout_validate_order_before_payment', $this->order(), $errors );
+
+		return $errors;
+	}
+
+	/**
+	 * Runs pay-for-order validation for the Buyer.
+	 *
+	 * @return string[] Error notices added during validation.
+	 */
+	private function validate_order_pay(): array {
+		wc_clear_notices();
+
+		do_action( 'woocommerce_before_pay_action', $this->order() );
+
+		$notices = wp_list_pluck( wc_get_notices( 'error' ), 'notice' );
+		wc_clear_notices();
+
+		return $notices;
+	}
+
+	/**
+	 * Builds an unsaved order placed by the Buyer.
+	 *
+	 * @return WC_Order Order with the Buyer's email, customer ID and addresses.
+	 */
+	private function order(): WC_Order {
 		$order    = new WC_Order();
 		$billing  = $this->address( 'billing_address' );
 		$shipping = $this->address( 'shipping_address' );
@@ -280,10 +373,7 @@ class CheckoutEnforcementIntegrationTest extends WP_UnitTestCase {
 		$order->set_shipping_state( $shipping['state'] );
 		$order->set_shipping_postcode( $shipping['postcode'] );
 		$order->set_shipping_country( $shipping['country'] );
-		$errors = new WP_Error();
 
-		do_action( 'woocommerce_checkout_validate_order_before_payment', $order, $errors );
-
-		return $errors;
+		return $order;
 	}
 }
