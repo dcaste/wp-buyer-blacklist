@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-13T13:39:51+00:00\n"
+"POT-Creation-Date: 2026-11-11T14:46:24+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-buyer-blacklist\n"
@@ -79,79 +79,75 @@ msgstr ""
 msgid "Enter a valid email address."
 msgstr ""
 
-#: src/Entries/EntriesController.php:274
+#: src/Entries/EntriesController.php:273
 msgid "That email already has a Blacklist entry."
 msgstr ""
 
-#: src/Entries/EntriesController.php:277
+#: src/Entries/EntriesController.php:275
 msgid "Email entry created."
 msgstr ""
 
-#: src/Entries/EntriesController.php:300
+#: src/Entries/EntriesController.php:298
 #: src/ImportExport/CsvImport.php:236
 msgid "Enter a complete address with a valid country."
 msgstr ""
 
-#: src/Entries/EntriesController.php:304
+#: src/Entries/EntriesController.php:301
 msgid "That address already has a Blacklist entry."
 msgstr ""
 
-#: src/Entries/EntriesController.php:308
+#: src/Entries/EntriesController.php:304
 msgid "Address entry created."
 msgstr ""
 
-#: src/Entries/EntriesController.php:340
+#: src/Entries/EntriesController.php:336
 #: src/Privacy/DossierController.php:86
 #: src/Privacy/DossierDownload.php:93
 msgid "The Blacklist entry could not be found."
 msgstr ""
 
-#: src/Entries/EntriesController.php:347
+#: src/Entries/EntriesController.php:343
 #: build/index.js:1
 msgid "No uniquely identified registered Buyer."
 msgstr ""
 
-#: src/Entries/EntriesController.php:363
+#: src/Entries/EntriesController.php:359
 msgid "A Blacklist entry identity cannot be changed. Deactivate it and create a replacement entry instead."
 msgstr ""
 
-#: src/Entries/EntriesController.php:366
+#: src/Entries/EntriesController.php:362
 msgid "Update either the reason or status in one request."
 msgstr ""
 
-#: src/Entries/EntriesController.php:377
+#: src/Entries/EntriesController.php:373
 msgid "Provide a reason or status to update."
 msgstr ""
 
-#: src/Entries/EntriesController.php:381
+#: src/Entries/EntriesController.php:377
 msgid "The Blacklist entry could not be updated."
 msgstr ""
 
-#: src/Entries/EntriesController.php:384
+#: src/Entries/EntriesController.php:380
 #: assets/js/customer-dialogs.js:199
 #: assets/js/customer-dialogs.js:221
 #: build/index.js:1
 msgid "Blacklist entry updated."
 msgstr ""
 
-#: src/Entries/EntriesController.php:411
+#: src/Entries/EntriesController.php:407
 msgid "Confirm deletion before removing this Blacklist entry."
 msgstr ""
 
-#: src/Entries/EntriesController.php:414
+#: src/Entries/EntriesController.php:410
 msgid "The Blacklist entry could not be deleted."
 msgstr ""
 
-#: src/Entries/EntriesController.php:417
+#: src/Entries/EntriesController.php:413
 #: build/index.js:1
 msgid "Blacklist entry deleted."
 msgstr ""
 
-#: src/Entries/EntriesController.php:426
-msgid "The Blacklist entry could not be saved. Try again."
-msgstr ""
-
-#: src/Entries/EntriesController.php:435
+#: src/Entries/EntriesController.php:422
 msgid "Enter a reason for this Blacklist entry."
 msgstr ""
 
@@ -472,7 +468,7 @@ msgstr ""
 msgid "Reset to defaults"
 msgstr ""
 
-#: wp-buyer-blacklist.php:96
+#: wp-buyer-blacklist.php:129
 msgid "WP Buyer Blacklist requires WooCommerce. Blacklist operations are unavailable until WooCommerce is active."
 msgstr ""
 
