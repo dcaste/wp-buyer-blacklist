@@ -135,9 +135,13 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 	 * @param string $reason          Operator-provided reason.
 	 * @param bool   $is_active       Whether the entry blocks checkout.
 	 * @param string $audit_action    Audit event action, such as created or imported.
-	 * @return bool|null Null when the row was not inserted, otherwise whether the Audit event was recorded.
+	 * @return bool|null Null when the row was not inserted, false when the Audit event failed and the row was rolled back, true when both were saved.
 	 */
 	private function insert( string $match_type, string $canonical_value, string $canonical_hash, string $reason, bool $is_active, string $audit_action ): ?bool {
+		if ( false === $this->database->query( 'START TRANSACTION' ) ) {
+			return false;
+		}
+
 		$result = $this->database->insert(
 			$this->table_name,
 			array(
@@ -153,10 +157,52 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 		);
 
 		if ( 1 !== $result ) {
+			$this->database->query( 'ROLLBACK' );
 			return null;
 		}
 
-		return $this->audit_log->record( (int) $this->database->insert_id, $audit_action );
+		return $this->commit_if( $this->audit_log->record( (int) $this->database->insert_id, $audit_action ) );
+	}
+
+	/**
+	 * Updates columns of one entry and records the Audit event in one transaction.
+	 *
+	 * Saving the value an entry already has succeeds without an Audit event,
+	 * because nothing changed.
+	 *
+	 * @param int                  $entry_id     Entry identifier.
+	 * @param array<string, mixed> $data         Columns to update.
+	 * @param string[]             $format       Formats of the columns.
+	 * @param string               $audit_action Audit event action.
+	 * @return bool Whether the entry exists and now holds the data.
+	 */
+	private function update( int $entry_id, array $data, array $format, string $audit_action ): bool {
+		if ( false === $this->database->query( 'START TRANSACTION' ) ) {
+			return false;
+		}
+
+		$result = $this->database->update( $this->table_name, $data, array( 'id' => $entry_id ), $format, array( '%d' ) );
+		if ( 0 === $result ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
+			return $this->commit_if( null !== $this->database->get_var( $this->database->prepare( "SELECT id FROM {$this->table_name} WHERE id = %d", $entry_id ) ) );
+		}
+
+		return $this->commit_if( 1 === $result && $this->audit_log->record( $entry_id, $audit_action ) );
+	}
+
+	/**
+	 * Ends the open transaction: commits on success, rolls back otherwise.
+	 *
+	 * @param bool $succeeded Whether every write in the transaction succeeded.
+	 * @return bool Whether the transaction was committed.
+	 */
+	private function commit_if( bool $succeeded ): bool {
+		if ( ! $succeeded ) {
+			$this->database->query( 'ROLLBACK' );
+			return false;
+		}
+
+		return false !== $this->database->query( 'COMMIT' );
 	}
 
 	/**
@@ -164,18 +210,10 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 	 *
 	 * @param int    $entry_id Entry identifier.
 	 * @param string $reason   New reason.
-	 * @return bool Whether the entry was updated.
+	 * @return bool Whether the entry exists and now has this reason.
 	 */
 	public function update_reason( int $entry_id, string $reason ): bool {
-		$result = $this->database->update(
-			$this->table_name,
-			array( 'reason' => $reason ),
-			array( 'id' => $entry_id ),
-			array( '%s' ),
-			array( '%d' )
-		);
-
-		return 1 === $result && $this->audit_log->record( $entry_id, 'reason_changed' );
+		return $this->update( $entry_id, array( 'reason' => $reason ), array( '%s' ), 'reason_changed' );
 	}
 
 	/**
@@ -183,18 +221,10 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 	 *
 	 * @param int  $entry_id Entry identifier.
 	 * @param bool $active   Whether the entry is active.
-	 * @return bool Whether the entry was updated.
+	 * @return bool Whether the entry exists and now has this status.
 	 */
 	public function set_active( int $entry_id, bool $active ): bool {
-		$result = $this->database->update(
-			$this->table_name,
-			array( 'is_active' => $active ? 1 : 0 ),
-			array( 'id' => $entry_id ),
-			array( '%d' ),
-			array( '%d' )
-		);
-
-		return 1 === $result && $this->audit_log->record( $entry_id, $active ? 'activated' : 'deactivated' );
+		return $this->update( $entry_id, array( 'is_active' => $active ? 1 : 0 ), array( '%d' ), $active ? 'activated' : 'deactivated' );
 	}
 
 	/**
@@ -234,12 +264,7 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 		$entry_deleted    = $this->database->delete( $this->table_name, array( 'id' => $entry_id ), array( '%d' ) );
 		$event_created    = 1 === $entry_deleted && $this->audit_log->record( null, $action );
 
-		if ( false === $events_deleted || false === $attempts_deleted || ! $event_created ) {
-			$this->database->query( 'ROLLBACK' );
-			return false;
-		}
-
-		return false !== $this->database->query( 'COMMIT' );
+		return $this->commit_if( false !== $events_deleted && false !== $attempts_deleted && $event_created );
 	}
 
 	/**
