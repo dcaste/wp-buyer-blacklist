@@ -16,7 +16,7 @@ This is a manual blacklist product, not a fraud-scoring service, a WordPress-use
 
 V1 is for one store installation. It provides a plugin-admin list of **Blacklist entries**, not the WordPress Users list and not an analytics dashboard. Each entry represents one Buyer identity using one Match type. Default buyer-facing and admin copy is English; all strings are translatable.
 
-The plugin blocks matching active entries at classic checkout, Checkout Block, Store API checkout, and Agentic Commerce checkout before payment or final-order creation. WooCommerce may create temporary checkout drafts or sessions before that boundary. Buyers may browse and use the cart. It does not enforce the blacklist when staff create, edit, or manage orders in wp-admin, on subscription renewals, through the authenticated WooCommerce REST API, or through other undefined order-creation paths.
+The plugin blocks matching active entries at classic checkout, Checkout Block, Store API checkout, Agentic Commerce checkout, and the pay-for-order page for an existing order before payment or final-order creation. WooCommerce may create temporary checkout drafts or sessions before that boundary. Buyers may browse and use the cart. It does not enforce the blacklist when staff create, edit, or manage orders in wp-admin, on subscription renewals, through the authenticated WooCommerce REST API, or through other undefined order-creation paths.
 
 The plugin does not implement its own checkout rate limiting or retain IP addresses, fingerprints, or request counters. Merchants may independently enable WooCommerce's Store API rate limiting.
 
@@ -113,6 +113,7 @@ The plugin must stop a matching active Buyer at storefront checkout before payme
 **Acceptance criteria**
 
 - A matching active entry prevents classic checkout, Checkout Block, Store API checkout, and Agentic Commerce checkout from completing payment or creating a final order.
+- A matching active entry prevents payment of an existing order on the pay-for-order page, including when staff created that order in wp-admin.
 - The plugin permits temporary checkout drafts or sessions created by WooCommerce before that boundary.
 - Browsing and cart use remain available.
 - An inactive entry does not block.

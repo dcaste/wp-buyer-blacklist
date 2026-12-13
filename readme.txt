@@ -11,7 +11,7 @@ Stops listed Buyers from completing checkout in a WooCommerce store.
 
 == Description ==
 
-You keep a list of Blacklist entries. Each entry names one Buyer identity: an email address, a WooCommerce Customer ID, a billing address or a shipping address. When an active entry matches the Buyer at checkout, the order is refused before payment. This works in the classic checkout and in the Checkout Block.
+You keep a list of Blacklist entries. Each entry names one Buyer identity: an email address, a WooCommerce Customer ID, a billing address or a shipping address. When an active entry matches the Buyer at checkout, the order is refused before payment. This works in the classic checkout, in the Checkout Block and on the page where a Buyer pays for an existing order.
 
 The list belongs to one store and you fill it by hand. The plugin does not score orders for fraud, share a list with other stores, or ban WordPress user accounts.
 
