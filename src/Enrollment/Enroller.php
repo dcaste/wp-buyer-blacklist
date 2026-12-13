@@ -47,8 +47,8 @@ final class Enroller {
 		if ( '' === trim( $reason ) || ! in_array( $match_type, array( 'email', 'customer_id', 'billing_address', 'shipping_address' ), true ) ) {
 			return 'unavailable';
 		}
-		$source = 'customer' === $source_type ? new \WC_Customer( $source_id ) : wc_get_order( $source_id );
-		if ( ! $source instanceof \WC_Customer && ! $source instanceof \WC_Order ) {
+		$source = $this->source( $source_type, $source_id );
+		if ( null === $source ) {
 			return 'unavailable';
 		}
 		try {
@@ -124,6 +124,32 @@ final class Enroller {
 		} catch ( InvalidArgumentException $exception ) {
 			return false;
 		}
+	}
+
+	/**
+	 * Loads the Customer or Order to enroll from.
+	 *
+	 * @param string $source_type customer or order.
+	 * @param int    $source_id   Source identifier.
+	 * @return \WC_Customer|\WC_Order|null Null when the type is unknown or the source does not exist.
+	 */
+	private function source( string $source_type, int $source_id ): \WC_Customer|\WC_Order|null {
+		if ( 'order' === $source_type ) {
+			$order = wc_get_order( $source_id );
+			return $order instanceof \WC_Order ? $order : null;
+		}
+		if ( 'customer' !== $source_type || $source_id <= 0 ) {
+			return null;
+		}
+
+		try {
+			$customer = new \WC_Customer( $source_id );
+		} catch ( \Exception $exception ) {
+			return null;
+		}
+
+		// WooCommerce falls back to an empty guest Customer with ID 0 when no user has this ID.
+		return $customer->get_id() > 0 ? $customer : null;
 	}
 
 	/**
