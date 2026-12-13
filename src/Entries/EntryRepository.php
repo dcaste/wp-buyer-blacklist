@@ -290,19 +290,29 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 	}
 
 	/**
-	 * Finds every Blacklist entry with a canonical identity value.
+	 * Finds the entries for any of several identities in one query.
 	 *
-	 * @param string $match_type     Entry Match type.
-	 * @param string $canonical_hash Canonical identity hash.
-	 * @return list<array{id: string, is_active: string}> Matching entries.
+	 * Returns the same columns and order as all(), so callers can show the
+	 * entries without loading the whole table.
+	 *
+	 * @param list<array{0: string, 1: string}> $identities Pairs of Match type and canonical hash.
+	 * @return list<array<string, string>> Matching entries, newest first.
 	 */
-	public function matching_entries( string $match_type, string $canonical_hash ): array {
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
-		$query   = $this->database->prepare(
-			"SELECT id, is_active FROM {$this->table_name} WHERE match_type = %s AND canonical_hash = %s",
-			$match_type,
-			$canonical_hash
-		);
+	public function entries_matching( array $identities ): array {
+		if ( array() === $identities ) {
+			return array();
+		}
+
+		$conditions = array();
+		$values     = array();
+		foreach ( $identities as [ $match_type, $canonical_hash ] ) {
+			$conditions[] = '(match_type = %s AND canonical_hash = %s)';
+			$values[]     = $match_type;
+			$values[]     = $canonical_hash;
+		}
+		// Each condition uses the unique (match_type, canonical_hash) key.
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The table name uses only the WordPress table prefix; the conditions hold only placeholders.
+		$query   = $this->database->prepare( "SELECT id, match_type, value, reason, is_active, created_at FROM {$this->table_name} WHERE " . implode( ' OR ', $conditions ) . ' ORDER BY created_at DESC, id DESC', $values );
 		$entries = $this->database->get_results( $query, ARRAY_A );
 
 		return is_array( $entries ) ? $entries : array();
