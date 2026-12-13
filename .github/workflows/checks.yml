@@ -54,6 +54,7 @@ jobs:
       - name: Set up WordPress for tests
         run: |
           wp_version="$(composer show wp-phpunit/wp-phpunit | sed -n 's/^versions : \* //p')"
+          wp_version="${wp_version%.0}"
           curl -sSfL "https://wordpress.org/wordpress-${wp_version}.tar.gz" | tar -xz -C "$RUNNER_TEMP"
           cat > "$RUNNER_TEMP/wp-tests-config.php" <<PHP
           <?php
