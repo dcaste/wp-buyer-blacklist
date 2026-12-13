@@ -127,15 +127,20 @@ final class PersonalDataTools {
 	 */
 	public function erase_personal_data( string $email_address, int $page ): array {
 		unset( $page );
-		$removed = false;
+		$removed  = false;
+		$retained = false;
 		foreach ( $this->dossiers->identity_dossiers_for_email( $email_address ) as $dossier ) {
-			$removed = $this->entries->erase( (int) $dossier['entry']['id'] ) || $removed;
+			if ( $this->entries->erase( (int) $dossier['entry']['id'] ) ) {
+				$removed = true;
+			} else {
+				$retained = true;
+			}
 		}
 
 		return array(
 			'items_removed'  => $removed,
-			'items_retained' => false,
-			'messages'       => array(),
+			'items_retained' => $retained,
+			'messages'       => $retained ? array( __( 'A Buyer Blacklist entry for this email could not be erased. Run the erasure again.', 'wp-buyer-blacklist' ) ) : array(),
 			'done'           => true,
 		);
 	}
