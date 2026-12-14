@@ -3,7 +3,7 @@
  * Plugin Name: WP Buyer Blacklist
  * Plugin URI: https://github.com/dcaste/wp-buyer-blacklist
  * Description: Blocks specified Buyers from completing WooCommerce checkout.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Requires Plugins: woocommerce
