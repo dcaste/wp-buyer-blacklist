@@ -12,9 +12,16 @@ if [ -z "$version" ]; then
 	exit 1
 fi
 
-# The admin app in build/ is committed, so make sure it is current.
-if [ -n "$(git status --porcelain build assets/admin 2>/dev/null)" ]; then
-	echo "build/ or assets/admin/ has uncommitted changes. Run npm run build and commit first." >&2
+# Make sure frontend sources are clean, then build a fresh admin bundle for the ZIP.
+if [ -n "$(git status --porcelain assets/admin 2>/dev/null)" ]; then
+	echo "assets/admin/ has uncommitted changes. Commit them before building a release ZIP." >&2
+	exit 1
+fi
+
+npm run build
+
+if [ ! -f build/index.js ] || [ ! -f build/index.asset.php ]; then
+	echo "build/ output is missing after npm run build." >&2
 	exit 1
 fi
 
