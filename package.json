@@ -2,6 +2,8 @@
   "private": true,
   "scripts": {
     "build": "wp-scripts build assets/admin/index.tsx --output-path=build --output-filename=index.js",
+    "format": "wp-scripts format assets/admin",
+    "lint:js": "wp-scripts lint-js assets/admin",
     "test": "wp-scripts test-unit-js --runInBand",
     "test:unit": "npm test"
   },

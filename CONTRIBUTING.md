@@ -39,6 +39,7 @@ Run these before you push:
 ```sh
 composer lint     # PHP_CodeSniffer with the WordPress coding standards
 composer test     # PHP unit tests
+npm run lint:js   # ESLint via @wordpress/scripts
 npm test          # Jest tests for the admin app
 npm run build     # rebuild the admin app into build/
 ```
