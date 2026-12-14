@@ -19,10 +19,11 @@ $_SERVER['REQUEST_URI'] = '/';
 
 require_once $site_dir . '/wp-load.php';
 
-$orders = wc_get_orders(
+$statuses = array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) );
+$orders   = wc_get_orders(
 	array(
 		'billing_email' => $email,
-		'status'        => array_keys( wc_get_order_statuses() ),
+		'status'        => $statuses,
 		'return'        => 'ids',
 		'limit'         => -1,
 	)

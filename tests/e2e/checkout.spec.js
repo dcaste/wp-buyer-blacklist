@@ -82,7 +82,7 @@ test.describe( 'Classic checkout enforcement', () => {
 
 		await expect(
 			page.locator(
-				'.woocommerce-error, .wc-block-components-notice-banner.is-error, [role="alert"]'
+				'.woocommerce-error, .wc-block-components-notice-banner.is-error'
 			)
 		).toContainText( fixture.blockMessage );
 		expect( page.url() ).not.toContain( 'order-received' );
