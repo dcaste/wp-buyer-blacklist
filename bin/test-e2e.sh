@@ -68,6 +68,11 @@ rm -rf "$site_dir"
 cp -R "$wp_core_dir" "$site_dir"
 ln -s "$WC_PLUGIN_DIR" "$site_dir/wp-content/plugins/woocommerce"
 ln -s "$plugin_dir" "$site_dir/wp-content/plugins/wp-buyer-blacklist"
+mkdir -p "$site_dir/wp-content/mu-plugins"
+cat > "$site_dir/wp-content/mu-plugins/e2e-disable-mail.php" <<'PHP'
+<?php
+add_filter( 'pre_wp_mail', '__return_true' );
+PHP
 
 # Fresh database on every run.
 php -r '
@@ -95,6 +100,7 @@ define( 'DB_CHARSET', 'utf8mb4' );
 define( 'DB_COLLATE', '' );
 \$table_prefix = 'wp_';
 define( 'WP_DEBUG', true );
+define( 'WP_DEBUG_LOG', true );
 define( 'WP_DEBUG_DISPLAY', false );
 define( 'WP_HOME', '$base_url' );
 define( 'WP_SITEURL', '$base_url' );
@@ -104,14 +110,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once ABSPATH . 'wp-settings.php';
 PHP
 
-# Provision WordPress, WooCommerce, pages, product, and blacklist entry.
+# Install WordPress core tables first in a clean WP_INSTALLING process.
+php -r '
+	$_SERVER["HTTP_HOST"] = "127.0.0.1:" . $argv[2];
+	$_SERVER["SERVER_NAME"] = "127.0.0.1";
+	$_SERVER["SERVER_PORT"] = $argv[2];
+	$_SERVER["REQUEST_URI"] = "/";
+	define( "WP_INSTALLING", true );
+	require_once $argv[1] . "/wp-load.php";
+	require_once ABSPATH . "wp-admin/includes/upgrade.php";
+	wp_install( "WP Buyer Blacklist E2E", "admin", "admin@example.test", true, "", "password" );
+' "$site_dir" "$e2e_port"
+
+# Provision WooCommerce, pages, product, and blacklist entry in a normal WP boot.
 fixture_json="$(WP_E2E_SITE_DIR="$site_dir" WP_E2E_BASE_URL="$base_url" php "$plugin_dir/tests/e2e/setup-site.php" | tail -n 1)"
 
 # Start PHP built-in server for the duration of the Playwright run.
 php -S "127.0.0.1:${e2e_port}" -t "$site_dir" "$plugin_dir/tests/e2e/router.php" >/tmp/wpbb-e2e-server.log 2>&1 &
 server_pid=$!
 cleanup() {
+	status=$?
 	kill "$server_pid" 2>/dev/null || true
+	if [ "$status" -ne 0 ] && [ -f "$site_dir/wp-content/debug.log" ]; then
+		echo "--- wp-content/debug.log ---" >&2
+		tail -n 60 "$site_dir/wp-content/debug.log" >&2
+	fi
 }
 trap cleanup EXIT
 

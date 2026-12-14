@@ -29,14 +29,9 @@ $_SERVER['REQUEST_URI']     = '/';
 $_SERVER['REMOTE_ADDR']     = '127.0.0.1';
 $_SERVER['HTTP_USER_AGENT'] = 'WP-Buyer-Blacklist-E2E';
 
-define( 'WP_INSTALLING', true );
 require_once $site_dir . '/wp-load.php';
 require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
-
-if ( ! is_blog_installed() ) {
-	wp_install( 'WP Buyer Blacklist E2E', 'admin', 'admin@example.test', true, '', 'password' );
-}
 
 update_option( 'siteurl', rtrim( $base_url, '/' ) );
 update_option( 'home', rtrim( $base_url, '/' ) );
@@ -44,7 +39,6 @@ update_option( 'permalink_structure', '/%postname%/' );
 update_option( 'woocommerce_default_country', 'US:CA' );
 update_option( 'woocommerce_currency', 'USD' );
 update_option( 'woocommerce_enable_guest_checkout', 'yes' );
-update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
 update_option(
 	'woocommerce_cod_settings',
 	array(
@@ -56,16 +50,21 @@ update_option(
 	)
 );
 
-// Activate WooCommerce and WP Buyer Blacklist.
+// Activate WooCommerce and WP Buyer Blacklist, then run WooCommerce installation.
 activate_plugin( 'woocommerce/woocommerce.php', '', false, true );
 activate_plugin( 'wp-buyer-blacklist/wp-buyer-blacklist.php', '', false, true );
 
-// Load both plugins in this CLI process to finish setup.
-require_once WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
 if ( class_exists( 'WC_Install' ) ) {
 	WC_Install::install();
 	WC_Install::create_pages();
 }
+if ( class_exists( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class ) && function_exists( 'wc_get_container' ) ) {
+	$sync = wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class );
+	if ( ! $sync->check_orders_table_exists() ) {
+		$sync->create_database_tables();
+	}
+}
+update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
 
 // Create or update the Classic Checkout page.
 $classic_page = get_page_by_path( 'classic-checkout' );

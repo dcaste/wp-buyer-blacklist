@@ -80,9 +80,11 @@ test.describe( 'Classic checkout enforcement', () => {
 
 		await page.locator( '#place_order' ).click();
 
-		await expect( page.locator( '.woocommerce-error' ) ).toContainText(
-			fixture.blockMessage
-		);
+		await expect(
+			page.locator(
+				'.woocommerce-error, .wc-block-components-notice-banner.is-error, [role="alert"]'
+			)
+		).toContainText( fixture.blockMessage );
 		expect( page.url() ).not.toContain( 'order-received' );
 		expect( countOrdersForEmail( fixture.blockedEmail ) ).toBe( 0 );
 	} );
