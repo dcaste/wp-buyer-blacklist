@@ -122,6 +122,9 @@ final class EnrollmentPage {
 		$source_type = isset( $_POST['source_type'] ) && is_string( $_POST['source_type'] ) ? sanitize_key( wp_unslash( $_POST['source_type'] ) ) : '';
 		$match_type  = isset( $_POST['match_type'] ) && is_string( $_POST['match_type'] ) ? sanitize_key( wp_unslash( $_POST['match_type'] ) ) : '';
 		$reason      = isset( $_POST['reason'] ) && is_string( $_POST['reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) ) : '';
+		if ( ! in_array( $source_type, array( 'customer', 'order' ), true ) ) {
+			wp_die( esc_html__( 'Choose Customers or Orders to enroll.', 'wp-buyer-blacklist' ), '', array( 'response' => 400 ) );
+		}
 		$created     = 0;
 		$duplicates  = 0;
 		$unavailable = 0;

@@ -322,6 +322,67 @@ class EnrollmentScreensIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Counts a Customer ID that does not exist as unavailable and enrolls the rest of the batch.
+	 *
+	 * @return void
+	 */
+	public function test_missing_customer_is_unavailable_without_stopping_the_batch(): void {
+		global $wpdb;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$customer_id = self::factory()->user->create(
+			array(
+				'role'       => 'customer',
+				'user_email' => 'buyer@example.com',
+			)
+		);
+
+		$location = $this->submit_admin_post(
+			'wp_buyer_blacklist_enroll_source',
+			array(
+				'_wpnonce'    => wp_create_nonce( 'wp_buyer_blacklist_enroll_source' ),
+				'source_type' => 'customer',
+				'source_ids'  => array( '999999', (string) $customer_id ),
+				'match_type'  => 'email',
+				'reason'      => 'Chargeback',
+			)
+		);
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $query );
+
+		$this->assertSame( array( '1', '0', '1' ), array( $query['created'], $query['duplicates'], $query['unavailable'] ) );
+		$this->assertSame( array( 'buyer@example.com' ), wp_list_pluck( ( new \WP_Buyer_Blacklist\Entries\EntryRepository( $wpdb, new \WP_Buyer_Blacklist\Entries\AuditLog( $wpdb ), new \WP_Buyer_Blacklist\Enforcement\BlockedAttemptLog( $wpdb ) ) )->all(), 'value' ) );
+	}
+
+	/**
+	 * Refuses a source type other than Customers or Orders.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_an_unknown_source_type(): void {
+		global $wpdb;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$order = wc_create_order( array( 'customer_id' => 0 ) );
+		$order->set_billing_email( 'buyer@example.com' );
+		$order->save();
+
+		try {
+			$this->submit_admin_post(
+				'wp_buyer_blacklist_enroll_source',
+				array(
+					'_wpnonce'    => wp_create_nonce( 'wp_buyer_blacklist_enroll_source' ),
+					'source_type' => 'product',
+					'source_ids'  => array( (string) $order->get_id() ),
+					'match_type'  => 'email',
+					'reason'      => 'Chargeback',
+				)
+			);
+			$this->fail( 'An unknown source type was accepted.' );
+		} catch ( WPDieException $refused ) {
+			$this->assertSame( 400, $refused->getCode() );
+		}
+		$this->assertSame( array(), ( new \WP_Buyer_Blacklist\Entries\EntryRepository( $wpdb, new \WP_Buyer_Blacklist\Entries\AuditLog( $wpdb ), new \WP_Buyer_Blacklist\Enforcement\BlockedAttemptLog( $wpdb ) ) )->all() );
+	}
+
+	/**
 	 * Submits the enrollment page for Orders with the email Match type.
 	 *
 	 * @param int[] $ids Order identifiers.
