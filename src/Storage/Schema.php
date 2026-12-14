@@ -42,6 +42,16 @@ final class Schema {
 	public const IMPORTS_TABLE = 'buyer_blacklist_imports';
 
 	/**
+	 * Option name used to prevent concurrent schema upgrades.
+	 */
+	public const INSTALL_LOCK_OPTION = 'wp_buyer_blacklist_schema_install_lock';
+
+	/**
+	 * Seconds before an abandoned schema install lock is treated as stale.
+	 */
+	private const INSTALL_LOCK_TTL = 60;
+
+	/**
 	 * Every option the plugin stores, including names used by earlier versions.
 	 */
 	private const OPTIONS = array(
@@ -51,6 +61,7 @@ final class Schema {
 		'wp_buyer_blacklist_delete_data_on_uninstall',
 		'wp_buyer_blacklist_block_message',
 		BlockedAttemptRetention::OPTION,
+		self::INSTALL_LOCK_OPTION,
 	);
 
 	/**
@@ -79,6 +90,116 @@ final class Schema {
 			return;
 		}
 
+		if ( ! $this->acquire_install_lock() ) {
+			return;
+		}
+
+		try {
+			if ( self::DATABASE_VERSION === get_option( 'wp_buyer_blacklist_database_version' ) ) {
+				return;
+			}
+
+			$this->run_install();
+		} finally {
+			$this->release_install_lock();
+		}
+	}
+
+	/**
+	 * Runs a callback for each site in a multisite network, or once on a single site.
+	 *
+	 * @param callable(): void $callback Action to run in each site context.
+	 * @return void
+	 */
+	public static function for_each_site( callable $callback ): void {
+		if ( ! is_multisite() ) {
+			$callback();
+			return;
+		}
+
+		$site_ids = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		);
+
+		foreach ( $site_ids as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			try {
+				$callback();
+			} finally {
+				restore_current_blog();
+			}
+		}
+	}
+
+	/**
+	 * Acquires a per-site lock in the options table so concurrent requests do not run dbDelta together.
+	 *
+	 * @return bool True when this request owns the lock.
+	 */
+	private function acquire_install_lock(): bool {
+		$now     = time();
+		$expires = (string) ( $now + self::INSTALL_LOCK_TTL );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic lock row in wp_options to serialize dbDelta runs.
+		$inserted = $this->database->query(
+			$this->database->prepare(
+				"INSERT IGNORE INTO {$this->database->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'no' )",
+				self::INSTALL_LOCK_OPTION,
+				$expires
+			)
+		);
+		if ( 1 === $inserted ) {
+			return true;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the lock expiry directly from wp_options without object cache staleness.
+		$existing = $this->database->get_var(
+			$this->database->prepare(
+				"SELECT option_value FROM {$this->database->options} WHERE option_name = %s",
+				self::INSTALL_LOCK_OPTION
+			)
+		);
+		if ( null === $existing || (int) $existing >= $now ) {
+			return false;
+		}
+
+		// Reclaim a lock left behind by a crashed request using compare-and-swap on the previous expiry.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic stale-lock takeover in wp_options.
+		$reclaimed = $this->database->query(
+			$this->database->prepare(
+				"UPDATE {$this->database->options} SET option_value = %s WHERE option_name = %s AND option_value = %s",
+				$expires,
+				self::INSTALL_LOCK_OPTION,
+				(string) $existing
+			)
+		);
+
+		return 1 === $reclaimed;
+	}
+
+	/**
+	 * Releases the per-site schema install lock.
+	 *
+	 * @return void
+	 */
+	private function release_install_lock(): void {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Releases the atomic lock row directly in wp_options.
+		$this->database->delete(
+			$this->database->options,
+			array( 'option_name' => self::INSTALL_LOCK_OPTION ),
+			array( '%s' )
+		);
+	}
+
+	/**
+	 * Executes the schema creation and upgrade steps while holding the install lock.
+	 *
+	 * @return void
+	 */
+	private function run_install(): void {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
 		$charset_collate = $this->database->get_charset_collate();
