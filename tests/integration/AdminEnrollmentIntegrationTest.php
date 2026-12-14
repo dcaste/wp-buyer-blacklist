@@ -134,6 +134,42 @@ class AdminEnrollmentIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Looks up a row's entries by its identities instead of reading the whole entries table.
+	 *
+	 * @return void
+	 */
+	public function test_customer_column_does_not_read_the_whole_entries_table(): void {
+		global $wpdb;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$customer_id = self::factory()->user->create(
+			array(
+				'role'       => 'customer',
+				'user_email' => 'buyer@example.com',
+			)
+		);
+		$repository  = new \WP_Buyer_Blacklist\Entries\EntryRepository( $wpdb, new \WP_Buyer_Blacklist\Entries\AuditLog( $wpdb ), new \WP_Buyer_Blacklist\Enforcement\BlockedAttemptLog( $wpdb ) );
+		$this->assertTrue( $repository->create( \WP_Buyer_Blacklist\Entries\EmailEntry::from_email( 'buyer@example.com' ), 'Fraud' ) );
+		$this->assertTrue( $repository->create( \WP_Buyer_Blacklist\Entries\EmailEntry::from_email( 'other@example.com' ), 'Fraud' ) );
+		$table   = $wpdb->prefix . 'buyer_blacklist_entries';
+		$queries = array();
+		$record  = static function ( string $query ) use ( $table, &$queries ): string {
+			if ( str_contains( $query, $table ) ) {
+				$queries[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $record );
+
+		$output = apply_filters( 'manage_users_custom_column', '', 'wp_buyer_blacklist', $customer_id );
+
+		remove_filter( 'query', $record );
+		$this->assertCount( 1, $queries );
+		$this->assertStringContainsString( 'WHERE', $queries[0] );
+		$this->assertStringContainsString( 'buyer@example.com', html_entity_decode( $output ) );
+		$this->assertStringNotContainsString( 'other@example.com', html_entity_decode( $output ) );
+	}
+
+	/**
 	 * Marks a Customer with only inactive matching entries.
 	 *
 	 * @return void

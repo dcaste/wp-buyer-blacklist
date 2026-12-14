@@ -8,19 +8,11 @@
 namespace WP_Buyer_Blacklist\Enrollment;
 
 use WP_Buyer_Blacklist\Access\OperatorAccess;
-use WP_Buyer_Blacklist\Entries\EntryRepository;
 
 /**
  * Adds Blacklist status, enrollment and management to the Users list and user profiles.
  */
 final class CustomerScreen {
-
-	/**
-	 * Entry storage.
-	 *
-	 * @var EntryRepository
-	 */
-	private EntryRepository $entries;
 
 	/**
 	 * Shared enrollment operation.
@@ -46,13 +38,11 @@ final class CustomerScreen {
 	/**
 	 * Creates the Users screen enrollment.
 	 *
-	 * @param EntryRepository $entries         Entry storage.
-	 * @param Enroller        $enroller        Shared enrollment operation.
-	 * @param EnrollmentPage  $page            Standalone enrollment page.
-	 * @param OperatorAccess  $operator_access Blacklist operator access policy.
+	 * @param Enroller       $enroller        Shared enrollment operation.
+	 * @param EnrollmentPage $page            Standalone enrollment page.
+	 * @param OperatorAccess $operator_access Blacklist operator access policy.
 	 */
-	public function __construct( EntryRepository $entries, Enroller $enroller, EnrollmentPage $page, OperatorAccess $operator_access ) {
-		$this->entries         = $entries;
+	public function __construct( Enroller $enroller, EnrollmentPage $page, OperatorAccess $operator_access ) {
 		$this->enroller        = $enroller;
 		$this->page            = $page;
 		$this->operator_access = $operator_access;
@@ -108,30 +98,25 @@ final class CustomerScreen {
 			return $output;
 		}
 
-		$entries = $this->enroller->matching_customer_entries( $user_id );
+		$customer = new \WC_Customer( $user_id );
+		$buyer    = $this->customer_modal_data( $user, $customer );
+		$entries  = $this->enroller->matching_customer_entries( $customer );
 		if ( array() === $entries ) {
 			ob_start();
 			// The template runs in a static closure so it sees only this value, not $this.
 			// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- The required template reads the parameter.
 			( static function ( array $buyer ): void {
 				require WP_BUYER_BLACKLIST_DIR . 'templates/enrollment/customer-column-enroll.php';
-			} )( $this->customer_modal_data( $user_id ) );
+			} )( $buyer );
 			return (string) ob_get_clean();
 		}
-		$entry_ids = array_column( $entries, 'id' );
-		$entries   = array_values(
-			array_filter(
-				$this->entries->all(),
-				static fn( array $entry ): bool => in_array( $entry['id'], $entry_ids, true )
-			)
-		);
 
 		ob_start();
 		// The template runs in a static closure so it sees only these values, not $this.
 		// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- The required template reads every parameter.
 		( static function ( array $buyer, array $entries, bool $active ): void {
 			require WP_BUYER_BLACKLIST_DIR . 'templates/enrollment/customer-column-status.php';
-		} )( $this->customer_modal_data( $user_id ), $entries, in_array( '1', array_column( $entries, 'is_active' ), true ) );
+		} )( $buyer, $entries, in_array( '1', array_column( $entries, 'is_active' ), true ) );
 		return (string) ob_get_clean();
 	}
 
@@ -248,18 +233,18 @@ final class CustomerScreen {
 	/**
 	 * Builds the current Buyer data shown in the Users-list modal.
 	 *
-	 * @param int $customer_id WordPress user ID.
+	 * @param \WP_User     $user     WordPress user.
+	 * @param \WC_Customer $customer The same user as a WooCommerce Customer.
 	 * @return array<string, mixed>
 	 */
-	private function customer_modal_data( int $customer_id ): array {
-		$user     = get_userdata( $customer_id );
-		$customer = new \WC_Customer( $customer_id );
-		$billing  = $this->enroller->source_address( $customer, 'billing_address' );
-		$shipping = $this->enroller->source_address( $customer, 'shipping_address' );
+	private function customer_modal_data( \WP_User $user, \WC_Customer $customer ): array {
+		$customer_id = $user->ID;
+		$billing     = $this->enroller->source_address( $customer, 'billing_address' );
+		$shipping    = $this->enroller->source_address( $customer, 'shipping_address' );
 
 		return array(
 			'id'               => $customer_id,
-			'name'             => $user instanceof \WP_User ? $user->display_name : '',
+			'name'             => $user->display_name,
 			'email'            => $customer->get_email(),
 			'billing_address'  => $this->enroller->format_address( $billing ),
 			'shipping_address' => $this->enroller->format_address( $shipping ),

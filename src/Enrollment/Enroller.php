@@ -153,36 +153,28 @@ final class Enroller {
 	}
 
 	/**
-	 * Finds active entries that match a WooCommerce Customer.
+	 * Finds the entries that match a WooCommerce Customer's current details.
 	 *
-	 * @param int $customer_id WooCommerce Customer ID.
-	 * @return list<array{id: string, is_active: string}> Matching entries.
+	 * @param \WC_Customer $customer WooCommerce Customer.
+	 * @return list<array<string, string>> Matching entries, newest first.
 	 */
-	public function matching_customer_entries( int $customer_id ): array {
-		$customer   = new \WC_Customer( $customer_id );
-		$entries    = $this->entries->matching_entries( 'customer_id', hash( 'sha256', (string) $customer_id ) );
-		$email_hash = '';
+	public function matching_customer_entries( \WC_Customer $customer ): array {
+		$identities = array( array( 'customer_id', hash( 'sha256', (string) $customer->get_id() ) ) );
 
 		try {
-			$email_hash = EmailEntry::from_email( $customer->get_email() )->canonical_hash();
+			$identities[] = array( 'email', EmailEntry::from_email( $customer->get_email() )->canonical_hash() );
 		} catch ( InvalidArgumentException $exception ) {
-			$email_hash = '';
-		}
-
-		if ( '' !== $email_hash ) {
-			$entries = array_merge( $entries, $this->entries->matching_entries( 'email', $email_hash ) );
+			unset( $exception );
 		}
 
 		foreach ( array( 'billing_address', 'shipping_address' ) as $match_type ) {
-			$fields = $this->source_address( $customer, $match_type );
 			try {
-				$address = AddressEntry::from_fields( $match_type, $fields, WC()->countries->get_countries() );
-				$entries = array_merge( $entries, $this->entries->matching_entries( $match_type, $address->canonical_hash() ) );
+				$identities[] = array( $match_type, AddressEntry::from_fields( $match_type, $this->source_address( $customer, $match_type ), WC()->countries->get_countries() )->canonical_hash() );
 			} catch ( InvalidArgumentException $exception ) {
 				continue;
 			}
 		}
 
-		return $entries;
+		return $this->entries->entries_matching( $identities );
 	}
 }
