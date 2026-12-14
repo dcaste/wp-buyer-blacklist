@@ -133,4 +133,42 @@ class CsvImportTest extends TestCase {
 			$result['rejected']
 		);
 	}
+
+	/**
+	 * Rejects CSV payloads larger than the byte limit.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_csv_exceeding_byte_limit(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		CsvImport::validate(
+			"match_type,email\n" . str_repeat( 'a', CsvImport::MAX_BYTES ),
+			array(),
+			static fn(): bool => true
+		);
+	}
+
+	/**
+	 * Rejects CSV files exceeding the maximum row count.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_csv_exceeding_row_limit(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		$rows = str_repeat( "email,a@example.com\n", CsvImport::MAX_ROWS + 1 );
+		CsvImport::validate( "match_type,email\n" . $rows, array(), static fn(): bool => true );
+	}
+
+	/**
+	 * Extracts unique positive integer Customer IDs for batched lookup.
+	 *
+	 * @return void
+	 */
+	public function test_extracts_unique_customer_ids(): void {
+		$csv = "match_type,customer_id,email\ncustomer_id,42,\nemail,,buyer@example.com\ncustomer_id,42,\ncustomer_id,0,\ncustomer_id,abc,\ncustomer_id,7,\n";
+
+		$this->assertSame( array( 42, 7 ), CsvImport::customer_ids( $csv ) );
+	}
 }

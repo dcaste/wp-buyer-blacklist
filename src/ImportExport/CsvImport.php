@@ -18,15 +18,29 @@ use WP_Buyer_Blacklist\Entries\EmailEntry;
 final class CsvImport {
 
 	/**
+	 * Maximum accepted CSV payload size in bytes (2 MB).
+	 */
+	public const MAX_BYTES = 2097152;
+
+	/**
+	 * Maximum accepted non-empty data rows per CSV import.
+	 */
+	public const MAX_ROWS = 5000;
+
+	/**
 	 * Validates CSV content and identifies duplicate identities within it.
 	 *
 	 * @param string                $csv             CSV content.
 	 * @param array<string, string> $countries       WooCommerce country codes and names.
 	 * @param callable(int): bool   $customer_exists Whether a Customer with the given ID exists.
 	 * @return array{accepted: list<array<string, mixed>>, duplicates: list<array{row: int, reason: string}>, rejected: list<array{row: int, reason: string}>}
-	 * @throws InvalidArgumentException When the CSV is not valid UTF-8 or has no supported header.
+	 * @throws InvalidArgumentException When the CSV is not valid UTF-8, exceeds limits, or has no supported header.
 	 */
 	public static function validate( string $csv, array $countries, callable $customer_exists ): array {
+		if ( strlen( $csv ) > self::MAX_BYTES ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The REST response serializes this translated validation message.
+			throw new InvalidArgumentException( __( 'The CSV file exceeds the 2 MB size limit.', 'wp-buyer-blacklist' ) );
+		}
 		if ( '' === $csv || 1 !== preg_match( '//u', $csv ) ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The REST response serializes this translated validation message.
 			throw new InvalidArgumentException( __( 'The file must be a UTF-8 CSV file with a header row.', 'wp-buyer-blacklist' ) );
@@ -48,13 +62,14 @@ final class CsvImport {
 			throw new InvalidArgumentException( __( 'The CSV header must include match_type.', 'wp-buyer-blacklist' ) );
 		}
 
-		$result = array(
+		$result    = array(
 			'accepted'   => array(),
 			'duplicates' => array(),
 			'rejected'   => array(),
 		);
-		$seen   = array();
-		$row    = 1;
+		$seen      = array();
+		$row       = 1;
+		$data_rows = 0;
 		while ( true ) {
 			$values = fgetcsv( $stream );
 			if ( false === $values ) {
@@ -63,6 +78,12 @@ final class CsvImport {
 			++$row;
 			if ( self::is_empty_row( $values ) ) {
 				continue;
+			}
+			++$data_rows;
+			if ( $data_rows > self::MAX_ROWS ) {
+				fclose( $stream );
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The REST response serializes this translated validation message.
+				throw new InvalidArgumentException( sprintf( /* translators: %d: Maximum number of rows allowed per CSV import. */ __( 'The CSV file exceeds the maximum of %d rows per import.', 'wp-buyer-blacklist' ), self::MAX_ROWS ) );
 			}
 			if ( count( $values ) > count( $header ) ) {
 				$result['rejected'][] = array(
@@ -109,6 +130,65 @@ final class CsvImport {
 		// phpcs:enable
 
 		return $result;
+	}
+
+	/**
+	 * Extracts unique positive integer Customer IDs referenced in a CSV payload.
+	 *
+	 * Allows callers to batch-check customer existence in one query before
+	 * running full validation.
+	 *
+	 * @param string $csv CSV content.
+	 * @return list<int> Unique positive Customer IDs.
+	 */
+	public static function customer_ids( string $csv ): array {
+		if ( '' === $csv || strlen( $csv ) > self::MAX_BYTES || 1 !== preg_match( '//u', $csv ) ) {
+			return array();
+		}
+
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- PHP's in-memory stream is required by fgetcsv and does not access the filesystem.
+		$stream = fopen( 'php://temp', 'r+' );
+		fwrite( $stream, $csv );
+		rewind( $stream );
+		$header = fgetcsv( $stream );
+		if ( false === $header ) {
+			fclose( $stream );
+			return array();
+		}
+
+		$headers = self::headers( $header );
+		if ( ! isset( $headers['match_type'], $headers['customer_id'] ) ) {
+			fclose( $stream );
+			return array();
+		}
+
+		$ids       = array();
+		$data_rows = 0;
+		while ( true ) {
+			$values = fgetcsv( $stream );
+			if ( false === $values ) {
+				break;
+			}
+			if ( self::is_empty_row( $values ) ) {
+				continue;
+			}
+			++$data_rows;
+			if ( $data_rows > self::MAX_ROWS ) {
+				break;
+			}
+			$match_type = isset( $values[ $headers['match_type'] ] ) ? trim( SpreadsheetCell::unescape( (string) $values[ $headers['match_type'] ] ) ) : '';
+			if ( 'customer_id' !== $match_type ) {
+				continue;
+			}
+			$raw_id = isset( $values[ $headers['customer_id'] ] ) ? trim( SpreadsheetCell::unescape( (string) $values[ $headers['customer_id'] ] ) ) : '';
+			if ( ctype_digit( $raw_id ) && (int) $raw_id > 0 ) {
+				$ids[ (int) $raw_id ] = true;
+			}
+		}
+		fclose( $stream );
+		// phpcs:enable
+
+		return array_keys( $ids );
 	}
 
 	/**

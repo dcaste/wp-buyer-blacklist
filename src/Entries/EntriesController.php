@@ -124,6 +124,7 @@ final class EntriesController {
 					'methods'             => 'GET',
 					'callback'            => array( $this, 'get_email_entries' ),
 					'permission_callback' => array( $this->operator_access, 'can_manage_entries' ),
+					'args'                => $this->pagination_args( EntryRepository::DEFAULT_LIST_LIMIT, EntryRepository::MAX_LIST_LIMIT ),
 				),
 				array(
 					'methods'             => 'POST',
@@ -177,7 +178,7 @@ final class EntriesController {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_email_entry_blocked_attempts' ),
 				'permission_callback' => array( $this->operator_access, 'can_manage_entries' ),
-				'args'                => $this->id_args(),
+				'args'                => $this->id_args() + $this->pagination_args( BlockedAttemptLog::DEFAULT_LIST_LIMIT, BlockedAttemptLog::MAX_LIST_LIMIT ),
 			)
 		);
 		register_rest_route(
@@ -198,7 +199,7 @@ final class EntriesController {
 					'methods'             => 'GET',
 					'callback'            => array( $this, 'get_email_entry_audit_events' ),
 					'permission_callback' => array( $this->operator_access, 'can_manage_entries' ),
-					'args'                => $this->id_args(),
+					'args'                => $this->id_args() + $this->pagination_args( AuditLog::DEFAULT_LIST_LIMIT, AuditLog::MAX_LIST_LIMIT ),
 				),
 				array(
 					'methods'             => 'PATCH',
@@ -236,12 +237,54 @@ final class EntriesController {
 	}
 
 	/**
+	 * Declares optional pagination query parameters.
+	 *
+	 * @param int $default_per_page Default page size.
+	 * @param int $max_per_page     Maximum allowed page size.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function pagination_args( int $default_per_page, int $max_per_page ): array {
+		return array(
+			'page'     => array(
+				'type'    => 'integer',
+				'default' => 1,
+				'minimum' => 1,
+			),
+			'per_page' => array(
+				'type'    => 'integer',
+				'default' => $default_per_page,
+				'minimum' => 1,
+				'maximum' => $max_per_page,
+			),
+		);
+	}
+
+	/**
+	 * Extracts limit and offset from a paginated REST request.
+	 *
+	 * @param WP_REST_Request $request          Request.
+	 * @param int             $default_per_page Default page size.
+	 * @param int             $max_per_page     Maximum allowed page size.
+	 * @return array{0: int, 1: int} Limit and offset.
+	 */
+	private function pagination_bounds( WP_REST_Request $request, int $default_per_page, int $max_per_page ): array {
+		$per_page = (int) ( $request->get_param( 'per_page' ) ?? $default_per_page );
+		$per_page = max( 1, min( $max_per_page, $per_page ) );
+		$page     = max( 1, (int) ( $request->get_param( 'page' ) ?? 1 ) );
+
+		return array( $per_page, ( $page - 1 ) * $per_page );
+	}
+
+	/**
 	 * Gets email entries for the admin application.
 	 *
+	 * @param WP_REST_Request $request Request.
 	 * @return array<int, array<string, string>>
 	 */
-	public function get_email_entries(): array {
-		return $this->entries->all();
+	public function get_email_entries( WP_REST_Request $request ): array {
+		[ $limit, $offset ] = $this->pagination_bounds( $request, EntryRepository::DEFAULT_LIST_LIMIT, EntryRepository::MAX_LIST_LIMIT );
+
+		return $this->entries->all( $limit, $offset );
 	}
 
 	/**
@@ -315,7 +358,9 @@ final class EntriesController {
 	 * @return list<array<string, mixed>>
 	 */
 	public function get_email_entry_audit_events( WP_REST_Request $request ): array {
-		return $this->audit_log->audit_events( absint( $request['id'] ) );
+		[ $limit, $offset ] = $this->pagination_bounds( $request, AuditLog::DEFAULT_LIST_LIMIT, AuditLog::MAX_LIST_LIMIT );
+
+		return $this->audit_log->audit_events( absint( $request['id'] ), $limit, $offset );
 	}
 
 	/**
@@ -325,7 +370,9 @@ final class EntriesController {
 	 * @return list<array<string, string>>
 	 */
 	public function get_email_entry_blocked_attempts( WP_REST_Request $request ): array {
-		return $this->blocked_attempts->blocked_attempts( absint( $request['id'] ) );
+		[ $limit, $offset ] = $this->pagination_bounds( $request, BlockedAttemptLog::DEFAULT_LIST_LIMIT, BlockedAttemptLog::MAX_LIST_LIMIT );
+
+		return $this->blocked_attempts->blocked_attempts( absint( $request['id'] ), $limit, $offset );
 	}
 
 	/**

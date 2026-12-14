@@ -19,7 +19,7 @@ final class Schema {
 	/**
 	 * Current database schema version.
 	 */
-	private const DATABASE_VERSION = '5';
+	public const DATABASE_VERSION = '6';
 
 	/**
 	 * Blacklist entries table, without the WordPress prefix.
@@ -243,7 +243,8 @@ final class Schema {
 			outcome varchar(32) NOT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
-			KEY entry_id (entry_id)
+			KEY entry_id (entry_id),
+			KEY created_at (created_at)
 		) {$charset_collate};"
 		);
 		$imports_table = $this->database->prefix . self::IMPORTS_TABLE;

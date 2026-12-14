@@ -77,7 +77,7 @@ class AddressCanonicalizationIntegrationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'münchen', 'münchen', 'mÜnchen' ), array_map( static fn( string $value ): string => json_decode( $value, true )['city'], $cities ) );
 		$this->assertTrue( $this->checkout_is_blocked( $this->address( 'Münchner Straße 1', 'München' ) ) );
 		$this->assertTrue( $this->checkout_is_blocked( $this->address( 'Marienplatz 1', 'München' ) ) );
-		$this->assertSame( '5', get_option( 'wp_buyer_blacklist_database_version' ) );
+		$this->assertSame( Schema::DATABASE_VERSION, get_option( 'wp_buyer_blacklist_database_version' ) );
 	}
 
 	/**
