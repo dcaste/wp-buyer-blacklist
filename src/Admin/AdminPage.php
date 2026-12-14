@@ -113,8 +113,8 @@ final class AdminPage {
 			'dependencies' => array(),
 			'version'      => '1.0.0',
 		);
-		if ( file_exists( WP_BUYER_BLACKLIST_DIR . 'build/style-index.tsx.css' ) ) {
-			wp_enqueue_style( 'wp-buyer-blacklist-admin', WP_BUYER_BLACKLIST_URL . 'build/style-index.tsx.css', array(), $asset['version'] );
+		if ( file_exists( WP_BUYER_BLACKLIST_DIR . 'build/style-index.css' ) ) {
+			wp_enqueue_style( 'wp-buyer-blacklist-admin', WP_BUYER_BLACKLIST_URL . 'build/style-index.css', array(), $asset['version'] );
 			wp_style_add_data( 'wp-buyer-blacklist-admin', 'rtl', 'replace' );
 		}
 		if ( in_array( $hook, array( 'woocommerce_page_wp-buyer-blacklist', 'users.php' ), true ) ) {

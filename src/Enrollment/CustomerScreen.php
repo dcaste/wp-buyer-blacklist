@@ -147,11 +147,17 @@ final class CustomerScreen {
 			return;
 		}
 
+		$asset_path = WP_BUYER_BLACKLIST_DIR . 'build/customer-dialogs.asset.php';
+		$asset      = file_exists( $asset_path ) ? require $asset_path : array(
+			'dependencies' => array( 'wp-api-fetch', 'wp-i18n' ),
+			'version'      => '1.0.0',
+		);
+
 		wp_enqueue_script(
 			'wp-buyer-blacklist-customer-dialogs',
-			WP_BUYER_BLACKLIST_URL . 'assets/js/customer-dialogs.js',
-			array( 'wp-api-fetch', 'wp-i18n' ),
-			(string) filemtime( WP_BUYER_BLACKLIST_DIR . 'assets/js/customer-dialogs.js' ),
+			WP_BUYER_BLACKLIST_URL . 'build/customer-dialogs.js',
+			$asset['dependencies'],
+			$asset['version'],
 			true
 		);
 		wp_set_script_translations( 'wp-buyer-blacklist-customer-dialogs', 'wp-buyer-blacklist' );

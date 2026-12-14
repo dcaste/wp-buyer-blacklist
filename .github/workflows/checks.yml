@@ -159,4 +159,6 @@ jobs:
           fi
           test -f build/index.js
           test -f build/index.asset.php
-          test -f build/style-index.tsx.css
+          test -f build/style-index.css
+          test -f build/customer-dialogs.js
+          test -f build/customer-dialogs.asset.php
