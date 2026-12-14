@@ -146,7 +146,9 @@ Only Administrators can open this tab.
 
 Select **Save changes** to save. **Reset to defaults** asks for confirmation, then restores all three settings to their defaults.
 
-## Rules to be aware of
+<a id="rules-to-be-aware-of"></a>
+
+## ⚠️ Rules to be aware of
 
 **Entries can't be edited in place.** You can't change an entry's Match type or value after creating it. To replace one, deactivate the old entry and create a new one. The reason and the status can always change, but a reason can't be saved empty. Entries created before the reason became required can keep an empty reason until someone edits it.
 
@@ -165,7 +167,7 @@ Select **Save changes** to save. **Reset to defaults** asks for confirmation, th
 - orders that staff create or edit in wp-admin,
 - subscription renewals,
 - orders created through the authenticated WooCommerce REST API,
-- express payment buttons that create or capture orders through gateway-specific endpoints outside Store API and classic checkout (such as product- or cart-page express buttons or PayPal Buttons),
+- express payment buttons that create or capture orders through gateway-specific endpoints outside Store API and classic checkout (such as product- or cart-page express buttons or PayPal Buttons). Blocking these is in development, tracked in [#248](https://github.com/dcaste/wp-buyer-blacklist/issues/248),
 - any other way of creating an order.
 
 WooCommerce may still create a draft order during checkout. The plugin stops the checkout before payment and before a final order exists.
