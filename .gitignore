@@ -6,3 +6,5 @@ tests/wp-tests-config.php
 /dist/
 /build/
 .cache/
+/playwright-report/
+/test-results/
