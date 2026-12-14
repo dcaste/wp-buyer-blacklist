@@ -18,6 +18,7 @@ You need PHP 8.3 or later, Composer, and Node.js. Fork the repository, clone you
 ```sh
 composer install
 npm install
+npm run build
 ```
 
 The plugin needs WordPress 6.9 or later and WooCommerce 10.8 or later with High-Performance Order Storage. Put the folder in `wp-content/plugins/` of a test site.
@@ -45,7 +46,7 @@ npm run build     # rebuild the admin app into build/
 The **Checks** workflow runs the same four commands on every pull request, in two jobs: **PHP** (lint and unit tests) and **JS** (Jest and build). A pull request can't merge until both pass.
 
 - `composer lint:fix` fixes most style findings for you.
-- The built admin app in `build/` is committed. If you change anything under `assets/admin/`, run `npm run build` and commit the result.
+- `build/` is generated output and is not committed to git. Run `npm run build` after cloning or changing anything under `assets/admin/`.
 - Integration tests need a MySQL server; `composer test:integration` sets up the rest. The README's Development section explains how to run them.
 - A new class goes in the `src/` folder that owns its feature. Its namespace and file path must match its class name, because the plugin loads classes with its own autoloader.
 - Markup lives in `templates/`, not inside PHP classes.

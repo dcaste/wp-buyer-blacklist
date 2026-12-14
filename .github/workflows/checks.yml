@@ -102,6 +102,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build admin bundle
+        run: npm run build
+
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -136,3 +147,13 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Enforce untracked build output
+        run: |
+          if [ -n "$(git ls-files build)" ]; then
+            echo "build/ must not be tracked in version control." >&2
+            exit 1
+          fi
+          test -f build/index.js
+          test -f build/index.asset.php
+          test -f build/style-index.tsx.css

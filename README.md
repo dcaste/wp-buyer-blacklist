@@ -49,9 +49,7 @@ WordPress does not announce new versions of a plugin installed this way. To upda
 
 ### From source
 
-Clone the repository into `wp-content/plugins/wp-buyer-blacklist` and activate it on the **Plugins** screen.
-
-The built admin app in `build/` is committed, so a fresh clone works without a build step. If you change anything under `assets/admin/`, rebuild it:
+Clone the repository into `wp-content/plugins/wp-buyer-blacklist`, build the admin app, and activate the plugin on the **Plugins** screen:
 
 ```sh
 npm install
@@ -221,7 +219,7 @@ npm test
 npm run build
 ```
 
-`composer lint` runs PHP_CodeSniffer with [WordPress-Extra](https://github.com/WordPress/WordPress-Coding-Standards). `composer lint:fix` applies its automatic fixes. `npm run build` compiles the admin app from `assets/admin/` into `build/`. Commit the rebuilt files with your change.
+`composer lint` runs PHP_CodeSniffer with [WordPress-Extra](https://github.com/WordPress/WordPress-Coding-Standards). `composer lint:fix` applies its automatic fixes. `npm run build` compiles the admin app from `assets/admin/` into `build/` (which is gitignored and rebuilt during CI and release packaging).
 
 ### Integration tests
 
