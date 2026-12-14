@@ -131,10 +131,53 @@ class SettingsIntegrationTest extends WP_UnitTestCase {
 		);
 
 		$this->assertStringNotContainsString( '<script', $markup );
-		$this->assertContains(
-			"document.getElementById('wp-buyer-blacklist-buyer-message').addEventListener('input', function () { document.getElementById('wp-buyer-blacklist-message-preview').textContent = this.value || 'We’re unable to process your order. Please contact us for assistance.'; });",
-			wp_scripts()->get_data( 'wp-buyer-blacklist-admin', 'after' )
+		$this->assertStringContainsString(
+			'preview.textContent = this.value.trim() ? this.value : "We’re unable to process your order. Please contact us for assistance.";',
+			implode( "\n", wp_scripts()->get_data( 'wp-buyer-blacklist-admin', 'after' ) )
 		);
+	}
+
+	/**
+	 * Passes the default message to the preview as a JavaScript string, not as HTML entities.
+	 *
+	 * @return void
+	 */
+	public function test_preview_script_keeps_special_characters_in_the_default_message(): void {
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The test starts from an empty script queue.
+		$GLOBALS['wp_scripts'] = null;
+		$translate             = static function ( string $translation, string $text ): string {
+			return 'We’re unable to process your order. Please contact us for assistance.' === $text ? 'Orders & "returns" <help>' : $translation;
+		};
+		add_filter( 'gettext', $translate, 10, 2 );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'woocommerce_page_wp-buyer-blacklist' );
+
+		do_action( 'admin_enqueue_scripts', 'woocommerce_page_wp-buyer-blacklist' );
+		remove_filter( 'gettext', $translate );
+		$script = implode( "\n", wp_scripts()->get_data( 'wp-buyer-blacklist-admin', 'after' ) );
+
+		$this->assertStringContainsString( '"Orders \\u0026 \\"returns\\" \\u003Chelp\\u003E"', $script );
+		$this->assertStringNotContainsString( '&amp;', $script );
+	}
+
+	/**
+	 * Shows the default message in the form when an empty message is stored.
+	 *
+	 * @return void
+	 */
+	public function test_settings_form_shows_the_default_for_an_empty_stored_message(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		update_option( 'wp_buyer_blacklist_buyer_message', '' );
+
+		$markup = $this->render_admin_page(
+			'woocommerce_page_wp-buyer-blacklist',
+			array(
+				'page' => 'wp-buyer-blacklist',
+				'tab'  => 'settings',
+			)
+		);
+
+		$this->assertStringContainsString( 'name="wp_buyer_blacklist_buyer_message" rows="3">We’re unable to process your order. Please contact us for assistance.</textarea>', $markup );
 	}
 
 	/**

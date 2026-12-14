@@ -61,7 +61,8 @@ class EnrollmentScreensIntegrationTest extends WP_UnitTestCase {
 	 */
 	public function test_customer_profile_shows_an_enrollment_link(): void {
 		$customer = new WP_User( self::factory()->user->create( array( 'role' => 'customer' ) ) );
-		$link     = '<tr><th>Buyer Blacklist</th><td><a href="http://example.org/wp-admin/admin.php?page=wp-buyer-blacklist-enroll&amp;source_type=customer&amp;source_ids%5B0%5D=' . $customer->ID . '">Enroll in Blacklist</a></td></tr>';
+		// The profile hooks fire between tables, so the section brings its own table.
+		$link = '<h2>Buyer Blacklist</h2><table class="form-table" role="presentation"><tr><th scope="row">Blacklist entry</th><td><a href="http://example.org/wp-admin/admin.php?page=wp-buyer-blacklist-enroll&amp;source_type=customer&amp;source_ids%5B0%5D=' . $customer->ID . '">Enroll in Blacklist</a></td></tr></table>';
 
 		foreach ( array( 'show_user_profile', 'edit_user_profile' ) as $hook ) {
 			ob_start();
@@ -319,6 +320,67 @@ class EnrollmentScreensIntegrationTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->enqueue_admin_scripts( 'users.php' );
 		$this->assertFalse( wp_script_is( 'wp-buyer-blacklist-customer-dialogs', 'enqueued' ) );
+	}
+
+	/**
+	 * Counts a Customer ID that does not exist as unavailable and enrolls the rest of the batch.
+	 *
+	 * @return void
+	 */
+	public function test_missing_customer_is_unavailable_without_stopping_the_batch(): void {
+		global $wpdb;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$customer_id = self::factory()->user->create(
+			array(
+				'role'       => 'customer',
+				'user_email' => 'buyer@example.com',
+			)
+		);
+
+		$location = $this->submit_admin_post(
+			'wp_buyer_blacklist_enroll_source',
+			array(
+				'_wpnonce'    => wp_create_nonce( 'wp_buyer_blacklist_enroll_source' ),
+				'source_type' => 'customer',
+				'source_ids'  => array( '999999', (string) $customer_id ),
+				'match_type'  => 'email',
+				'reason'      => 'Chargeback',
+			)
+		);
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $query );
+
+		$this->assertSame( array( '1', '0', '1' ), array( $query['created'], $query['duplicates'], $query['unavailable'] ) );
+		$this->assertSame( array( 'buyer@example.com' ), wp_list_pluck( ( new \WP_Buyer_Blacklist\Entries\EntryRepository( $wpdb, new \WP_Buyer_Blacklist\Entries\AuditLog( $wpdb ), new \WP_Buyer_Blacklist\Enforcement\BlockedAttemptLog( $wpdb ) ) )->all(), 'value' ) );
+	}
+
+	/**
+	 * Refuses a source type other than Customers or Orders.
+	 *
+	 * @return void
+	 */
+	public function test_rejects_an_unknown_source_type(): void {
+		global $wpdb;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$order = wc_create_order( array( 'customer_id' => 0 ) );
+		$order->set_billing_email( 'buyer@example.com' );
+		$order->save();
+
+		try {
+			$this->submit_admin_post(
+				'wp_buyer_blacklist_enroll_source',
+				array(
+					'_wpnonce'    => wp_create_nonce( 'wp_buyer_blacklist_enroll_source' ),
+					'source_type' => 'product',
+					'source_ids'  => array( (string) $order->get_id() ),
+					'match_type'  => 'email',
+					'reason'      => 'Chargeback',
+				)
+			);
+			$this->fail( 'An unknown source type was accepted.' );
+		} catch ( WPDieException $refused ) {
+			$this->assertSame( 400, $refused->getCode() );
+		}
+		$this->assertSame( array(), ( new \WP_Buyer_Blacklist\Entries\EntryRepository( $wpdb, new \WP_Buyer_Blacklist\Entries\AuditLog( $wpdb ), new \WP_Buyer_Blacklist\Enforcement\BlockedAttemptLog( $wpdb ) ) )->all() );
 	}
 
 	/**

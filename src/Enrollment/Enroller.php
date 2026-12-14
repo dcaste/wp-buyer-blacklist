@@ -47,8 +47,8 @@ final class Enroller {
 		if ( '' === trim( $reason ) || ! in_array( $match_type, array( 'email', 'customer_id', 'billing_address', 'shipping_address' ), true ) ) {
 			return 'unavailable';
 		}
-		$source = 'customer' === $source_type ? new \WC_Customer( $source_id ) : wc_get_order( $source_id );
-		if ( ! $source instanceof \WC_Customer && ! $source instanceof \WC_Order ) {
+		$source = $this->source( $source_type, $source_id );
+		if ( null === $source ) {
 			return 'unavailable';
 		}
 		try {
@@ -127,36 +127,54 @@ final class Enroller {
 	}
 
 	/**
-	 * Finds active entries that match a WooCommerce Customer.
+	 * Loads the Customer or Order to enroll from.
 	 *
-	 * @param int $customer_id WooCommerce Customer ID.
-	 * @return list<array{id: string, is_active: string}> Matching entries.
+	 * @param string $source_type customer or order.
+	 * @param int    $source_id   Source identifier.
+	 * @return \WC_Customer|\WC_Order|null Null when the type is unknown or the source does not exist.
 	 */
-	public function matching_customer_entries( int $customer_id ): array {
-		$customer   = new \WC_Customer( $customer_id );
-		$entries    = $this->entries->matching_entries( 'customer_id', hash( 'sha256', (string) $customer_id ) );
-		$email_hash = '';
-
-		try {
-			$email_hash = EmailEntry::from_email( $customer->get_email() )->canonical_hash();
-		} catch ( InvalidArgumentException $exception ) {
-			$email_hash = '';
+	private function source( string $source_type, int $source_id ): \WC_Customer|\WC_Order|null {
+		if ( 'order' === $source_type ) {
+			$order = wc_get_order( $source_id );
+			return $order instanceof \WC_Order ? $order : null;
+		}
+		if ( 'customer' !== $source_type || $source_id <= 0 ) {
+			return null;
 		}
 
-		if ( '' !== $email_hash ) {
-			$entries = array_merge( $entries, $this->entries->matching_entries( 'email', $email_hash ) );
+		try {
+			$customer = new \WC_Customer( $source_id );
+		} catch ( \Exception $exception ) {
+			return null;
+		}
+
+		// WooCommerce falls back to an empty guest Customer with ID 0 when no user has this ID.
+		return $customer->get_id() > 0 ? $customer : null;
+	}
+
+	/**
+	 * Finds the entries that match a WooCommerce Customer's current details.
+	 *
+	 * @param \WC_Customer $customer WooCommerce Customer.
+	 * @return list<array<string, string>> Matching entries, newest first.
+	 */
+	public function matching_customer_entries( \WC_Customer $customer ): array {
+		$identities = array( array( 'customer_id', hash( 'sha256', (string) $customer->get_id() ) ) );
+
+		try {
+			$identities[] = array( 'email', EmailEntry::from_email( $customer->get_email() )->canonical_hash() );
+		} catch ( InvalidArgumentException $exception ) {
+			unset( $exception );
 		}
 
 		foreach ( array( 'billing_address', 'shipping_address' ) as $match_type ) {
-			$fields = $this->source_address( $customer, $match_type );
 			try {
-				$address = AddressEntry::from_fields( $match_type, $fields, WC()->countries->get_countries() );
-				$entries = array_merge( $entries, $this->entries->matching_entries( $match_type, $address->canonical_hash() ) );
+				$identities[] = array( $match_type, AddressEntry::from_fields( $match_type, $this->source_address( $customer, $match_type ), WC()->countries->get_countries() )->canonical_hash() );
 			} catch ( InvalidArgumentException $exception ) {
 				continue;
 			}
 		}
 
-		return $entries;
+		return $this->entries->entries_matching( $identities );
 	}
 }

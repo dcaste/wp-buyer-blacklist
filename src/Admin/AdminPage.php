@@ -121,5 +121,8 @@ final class AdminPage {
 			wp_enqueue_script( 'wp-buyer-blacklist-admin', WP_BUYER_BLACKLIST_URL . 'build/index.js', $asset['dependencies'], $asset['version'], true );
 			wp_set_script_translations( 'wp-buyer-blacklist-admin', 'wp-buyer-blacklist' );
 		}
+		if ( 'woocommerce_page_wp-buyer-blacklist' === $hook && $this->privacy_access->can_manage_privacy_data() ) {
+			$this->settings_tab->add_preview_script();
+		}
 	}
 }

@@ -37,5 +37,5 @@ A record of an administrative action affecting blacklist data or settings. It is
 _Avoid_: Log message, buyer notification
 
 **Enforcement boundary**:
-The purchase point where an active matching entry is evaluated: the classic checkout, Checkout Block, Store API, or Agentic Commerce checkout. It prevents payment and final-order creation, while allowing any temporary checkout state required by WooCommerce.
+The purchase point where an active matching entry is evaluated: the classic checkout, Checkout Block, Store API, Agentic Commerce checkout, or the pay-for-order page for an existing order. It prevents payment and final-order creation, while allowing any temporary checkout state required by WooCommerce.
 _Avoid_: Checkout type, request source, order-creation hook

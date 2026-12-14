@@ -85,7 +85,7 @@ final class Plugin {
 				$buyer_block_message
 			),
 			new BlockedAttemptRetention( $blocked_attempts ),
-			new CustomerScreen( $entries, $enroller, $enrollment_page, $operator_access ),
+			new CustomerScreen( $enroller, $enrollment_page, $operator_access ),
 			new OrderScreen( $enrollment_page, $operator_access ),
 			$enrollment_page,
 		);

@@ -88,4 +88,31 @@ class PrivacyToolsIntegrationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'other@example.com' ), wp_list_pluck( $entries->all(), 'value' ) );
 		$this->assertFalse( call_user_func( $erasers['wp-buyer-blacklist']['callback'], 'buyer@example.com', 1 )['items_removed'] );
 	}
+
+	/**
+	 * Reports an entry that could not be erased as retained.
+	 *
+	 * @return void
+	 */
+	public function test_reports_an_entry_that_could_not_be_erased_as_retained(): void {
+		global $wpdb;
+		$entries = new EntryRepository( $wpdb, new AuditLog( $wpdb ), new BlockedAttemptLog( $wpdb ) );
+		$this->assertTrue( $entries->create( EmailEntry::from_email( 'buyer@example.com' ), 'Fraud' ) );
+		$break    = static function ( string $query ) use ( $wpdb ): string {
+			return str_starts_with( $query, 'DELETE FROM `' . $wpdb->prefix . 'buyer_blacklist_entries`' ) ? 'SELECT broken FROM nowhere' : $query;
+		};
+		$erasers  = apply_filters( 'wp_privacy_personal_data_erasers', array() );
+		$suppress = $wpdb->suppress_errors( true );
+		add_filter( 'query', $break );
+
+		$erased = call_user_func( $erasers['wp-buyer-blacklist']['callback'], 'buyer@example.com', 1 );
+
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+
+		$this->assertFalse( $erased['items_removed'] );
+		$this->assertTrue( $erased['items_retained'] );
+		$this->assertCount( 1, $erased['messages'] );
+		$this->assertSame( array( 'buyer@example.com' ), wp_list_pluck( $entries->all(), 'value' ) );
+	}
 }

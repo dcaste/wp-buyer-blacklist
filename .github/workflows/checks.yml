@@ -44,6 +44,9 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --no-progress
 
+      - name: Version consistency
+        run: bash bin/check-version.sh
+
       - name: Lint
         run: composer lint
 
@@ -75,6 +78,44 @@ jobs:
 
       - name: Unit tests
         run: composer test
+
+  integration:
+    name: Integration (WooCommerce ${{ matrix.woocommerce }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum WooCommerce the plugin supports, and the current release.
+        woocommerce: ['10.8.0', 'latest-stable']
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --no-progress
+
+      # The script downloads WordPress and WooCommerce and creates the database.
+      - name: Integration tests
+        env:
+          WC_VERSION: ${{ matrix.woocommerce }}
+        run: composer test:integration
 
   js:
     name: JS

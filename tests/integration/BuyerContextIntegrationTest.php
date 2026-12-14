@@ -145,6 +145,46 @@ class BuyerContextIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Finds the Customer when the stored postcode has other spacing than the entry.
+	 *
+	 * @return void
+	 */
+	public function test_resolves_an_address_whose_stored_postcode_has_extra_spaces(): void {
+		global $wpdb;
+		$buyer_id = $this->customer_with_address( 'billing', 'Ada', 'buyer@example.com' );
+		update_user_meta( $buyer_id, 'billing_country', 'GB' );
+		update_user_meta( $buyer_id, 'billing_state', '' );
+		update_user_meta( $buyer_id, 'billing_postcode', '  sw1a   1aa ' );
+		$entries = new EntryRepository( $wpdb, new AuditLog( $wpdb ), new BlockedAttemptLog( $wpdb ) );
+		$this->assertTrue(
+			$entries->create_address(
+				AddressEntry::from_fields(
+					'billing_address',
+					array(
+						'address_line_1' => '1 Test Street',
+						'address_line_2' => '',
+						'city'           => 'Testville',
+						'state'          => 'CA',
+						'postcode'       => 'SW1A 1AA',
+						'country'        => 'GB',
+					),
+					WC()->countries->get_countries()
+				),
+				'Fraud'
+			)
+		);
+
+		$result = $this->buyer_context( (int) $entries->all()[0]['id'] );
+
+		$this->assertNull( $result['buyer'], 'The state differs, so this address must not match.' );
+
+		update_user_meta( $buyer_id, 'billing_state', 'CA' );
+		$result = $this->buyer_context( (int) $entries->all()[0]['id'] );
+
+		$this->assertSame( $buyer_id, $result['buyer']['id'] );
+	}
+
+	/**
 	 * Creates a Customer whose address of one type matches the test address.
 	 *
 	 * The stored address differs in case and spacing from the entry, which

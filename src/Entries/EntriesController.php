@@ -270,7 +270,9 @@ final class EntriesController {
 			return new WP_Error( 'wp_buyer_blacklist_invalid_email', __( 'Enter a valid email address.', 'wp-buyer-blacklist' ), array( 'status' => 400 ) );
 		}
 		if ( ! $this->entries->create( $entry, $reason ) ) {
-			return new WP_Error( 'wp_buyer_blacklist_duplicate', __( 'That email already has a Blacklist entry.', 'wp-buyer-blacklist' ), array( 'status' => 409 ) );
+			return $this->entries->exists( 'email', $entry->canonical_hash() )
+				? new WP_Error( 'wp_buyer_blacklist_duplicate', __( 'That email already has a Blacklist entry.', 'wp-buyer-blacklist' ), array( 'status' => 409 ) )
+				: $this->create_failed_error();
 		}
 		return new WP_REST_Response( array( 'message' => __( 'Email entry created.', 'wp-buyer-blacklist' ) ), 201 );
 	}
@@ -298,7 +300,9 @@ final class EntriesController {
 			return new WP_Error( 'wp_buyer_blacklist_invalid_address', __( 'Enter a complete address with a valid country.', 'wp-buyer-blacklist' ), array( 'status' => 400 ) );
 		}
 		if ( ! $this->entries->create_address( $entry, $reason ) ) {
-			return new WP_Error( 'wp_buyer_blacklist_duplicate', __( 'That address already has a Blacklist entry.', 'wp-buyer-blacklist' ), array( 'status' => 409 ) );
+			return $this->entries->exists( $entry->match_type(), $entry->canonical_hash() )
+				? new WP_Error( 'wp_buyer_blacklist_duplicate', __( 'That address already has a Blacklist entry.', 'wp-buyer-blacklist' ), array( 'status' => 409 ) )
+				: $this->create_failed_error();
 		}
 
 		return new WP_REST_Response( array( 'message' => __( 'Address entry created.', 'wp-buyer-blacklist' ) ), 201 );
@@ -411,6 +415,15 @@ final class EntriesController {
 		}
 
 		return new WP_REST_Response( array( 'message' => __( 'Blacklist entry deleted.', 'wp-buyer-blacklist' ) ) );
+	}
+
+	/**
+	 * Builds the error for an entry that could not be saved for a reason other than a duplicate.
+	 *
+	 * @return WP_Error
+	 */
+	private function create_failed_error(): WP_Error {
+		return new WP_Error( 'wp_buyer_blacklist_create_failed', __( 'The Blacklist entry could not be saved. Try again.', 'wp-buyer-blacklist' ), array( 'status' => 500 ) );
 	}
 
 	/**

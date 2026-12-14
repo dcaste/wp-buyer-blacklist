@@ -158,7 +158,7 @@ final class CsvImport {
 	private static function fields( array $headers, array $values ): array {
 		$fields = array();
 		foreach ( array( 'match_type', 'email', 'customer_id', 'address_line_1', 'address_line_2', 'city', 'state', 'postcode', 'country', 'reason', 'status' ) as $field ) {
-			$fields[ $field ] = isset( $headers[ $field ], $values[ $headers[ $field ] ] ) ? (string) $values[ $headers[ $field ] ] : '';
+			$fields[ $field ] = isset( $headers[ $field ], $values[ $headers[ $field ] ] ) ? SpreadsheetCell::unescape( (string) $values[ $headers[ $field ] ] ) : '';
 		}
 
 		return $fields;

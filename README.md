@@ -83,7 +83,7 @@ The plugin page is **WooCommerce > Buyer Blacklist**. It has three tabs: **Manag
 
 The top of the tab shows four totals: **Total entries**, **Active entries**, **Inactive entries** and **Blocked attempts**.
 
-**Add new Blacklist entry.** Choose a **Match type**: **Email**, **Billing address** or **Shipping address**. An email needs the full address. An address needs **Address line 1**, **City**, **State**, **Postcode** and a two-letter **Country** code such as `US`. **Address line 2** is optional. **Reason** is required. It is a note for other operators. Select **Add entry**.
+**Add new Blacklist entry.** Choose a **Match type**: **Email**, **Billing address** or **Shipping address**. An email needs the full address. An address needs **Address line 1**, **City**, **Postcode** and a two-letter **Country** code such as `US`. **State** and **Address line 2** are optional; leave **State** empty for countries without one, such as `GB` or `DE`. **Reason** is required. It is a note for other operators. Select **Add entry**.
 
 Manual entry has no Customer ID option. See [Rules to be aware of](#rules-to-be-aware-of).
 
@@ -127,7 +127,7 @@ match_type,email,customer_id,address_line_1,address_line_2,city,state,postcode,c
 ```
 
 - `match_type` is required on every row: `email`, `customer_id`, `billing_address` or `shipping_address`.
-- An `email` row needs `email`. A `customer_id` row needs the ID of an existing Customer. An address row needs `address_line_1`, `city`, `state`, `postcode` and `country`. `address_line_2` is optional.
+- An `email` row needs `email`. A `customer_id` row needs the ID of an existing Customer. An address row needs `address_line_1`, `city`, `postcode` and `country`. `state` and `address_line_2` are optional.
 - A blank `reason` becomes `Imported blacklist entry`.
 - A blank `status` becomes `active`. The other allowed value is `inactive`.
 - Column order doesn't matter, and the importer ignores unknown columns. Files with a byte-order mark or CRLF line endings are accepted, and blank rows are skipped.
@@ -136,7 +136,7 @@ The importer checks the whole file before it creates anything. **Import review**
 
 **Recent imports** lists past imports with the file name, entries found, entries imported, duplicates skipped and the outcome. There is no undo.
 
-**Export Blacklist entries.** Administrators can select **Export CSV** to download every entry, active and inactive. The file uses the same columns as the import, so you can import it into another store.
+**Export Blacklist entries.** Administrators can select **Export CSV** to download every entry, active and inactive. The file uses the same columns as the import, so you can import it into another store. A value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with a leading `'` so spreadsheets show it as text instead of running it as a formula. Import removes that `'` again, so an exported file imports back unchanged.
 
 ### Settings
 
@@ -156,13 +156,13 @@ Select **Save changes** to save. **Reset to defaults** asks for confirmation, th
 
 **Email matching is literal.** Emails are compared after trimming surrounding spaces and ignoring case. Nothing else is normalized. `Buyer@Example.com` matches `buyer@example.com`, but `buyer+shop@example.com` and Gmail dot variants such as `b.uyer@gmail.com` are different identities.
 
-**Address matching needs a complete address.** An address matches only when address line 1, city, state, postcode and country are all present at checkout. Fields are compared after trimming, collapsing repeated spaces and ignoring case. Address line 2 counts too, so `Apt 4` against an empty line 2 is not a match. The plugin does not treat abbreviations, accents or postcode formats as equal. `Main St` and `Main Street` are different addresses.
+**Address matching needs a complete address.** An address matches only when address line 1, city, postcode and country are all present at checkout. Fields are compared after trimming, collapsing repeated spaces and ignoring case, including accented capitals, so `MÜNCHEN` and `München` match. State and address line 2 count too, so `Apt 4` against an empty line 2 is not a match. The plugin does not treat abbreviations, accents or postcode formats as equal. `Main St` and `Main Street` are different addresses.
 
 **Customer ID comes from existing Customers.** The manual entry form does not offer Customer ID. Create those entries from the Users or Orders screens, or by CSV import with the ID of an existing Customer. A Customer ID entry only matches a Buyer who checks out logged in to that account. If the same person checks out as a guest, only an email or address entry will catch them.
 
 **Every identity at checkout is checked.** The plugin checks the billing email, the logged-in Customer ID, the billing address and the shipping address. Any active match blocks the order. An inactive entry never blocks.
 
-**Only storefront checkout is blocked.** The plugin blocks classic checkout, the Checkout block, Store API checkout, and Agentic Commerce checkout when your WooCommerce version provides it. It does not block:
+**Only storefront checkout is blocked.** The plugin blocks classic checkout, the Checkout block, Store API checkout, and Agentic Commerce checkout when your WooCommerce version provides it. It also blocks payment of an existing order on the pay-for-order page, even when staff created that order. It does not block:
 
 - orders that staff create or edit in wp-admin,
 - subscription renewals,
@@ -225,33 +225,26 @@ npm run build
 
 ### Integration tests
 
-`composer test:integration` runs the tests in `tests/integration` against real WordPress and WooCommerce. It needs:
-
-- a MySQL database the tests can wipe,
-- the WordPress test library, installed with `bin/install-wp-tests.sh`,
-- a WooCommerce checkout on disk.
-
-Install the test library once:
-
-```sh
-bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]
-```
-
-The script installs to `$WP_TESTS_DIR`, which defaults to `/tmp/wordpress-tests-lib`. Then run:
+`composer test:integration` runs the tests in `tests/integration` against real WordPress and WooCommerce. The only thing it needs is a MySQL server. The test database is wiped on every run, so don't point it at real data.
 
 ```sh
 composer test:integration
 ```
 
-`WC_PLUGIN_DIR` defaults to the `woocommerce` directory next to this plugin. Set it when WooCommerce lives somewhere else, for example when you work from a git worktree:
+`bin/test-integration.sh` does the setup on each run. It downloads WordPress core (the version matching `wp-phpunit` in `vendor/`) and WooCommerce into `.cache/test-env/`, writes the test config, creates the database if it is missing, and starts PHPUnit. CI runs the same command against WooCommerce 10.8.0 and the latest release.
+
+Set any of these to change the defaults:
+
+| Variable | Default |
+| --- | --- |
+| `DB_NAME` | `wordpress_test` |
+| `DB_USER` / `DB_PASSWORD` | `root` / `root` |
+| `DB_HOST` | `127.0.0.1:3306` |
+| `WC_VERSION` | `10.8.0`, or `latest-stable` |
+| `WC_PLUGIN_DIR` | unset: download `WC_VERSION`. Set it to test against a WooCommerce checkout on disk. |
+
+Arguments after `--` go to PHPUnit:
 
 ```sh
-WC_PLUGIN_DIR=/path/to/woocommerce composer test:integration
-```
-
-`composer test:integration` passes no extra arguments to PHPUnit. To run one test class, call PHPUnit directly with the same variables:
-
-```sh
-WP_TESTS_DIR=/tmp/wordpress-tests-lib WC_PLUGIN_DIR=../woocommerce \
-  vendor/bin/phpunit -c phpunit.integration.xml.dist --filter CheckoutEnforcementIntegrationTest
+DB_HOST=127.0.0.1:3307 composer test:integration -- --filter CheckoutEnforcementIntegrationTest
 ```

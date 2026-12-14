@@ -16,7 +16,7 @@ This is a manual blacklist product, not a fraud-scoring service, a WordPress-use
 
 V1 is for one store installation. It provides a plugin-admin list of **Blacklist entries**, not the WordPress Users list and not an analytics dashboard. Each entry represents one Buyer identity using one Match type. Default buyer-facing and admin copy is English; all strings are translatable.
 
-The plugin blocks matching active entries at classic checkout, Checkout Block, Store API checkout, and Agentic Commerce checkout before payment or final-order creation. WooCommerce may create temporary checkout drafts or sessions before that boundary. Buyers may browse and use the cart. It does not enforce the blacklist when staff create, edit, or manage orders in wp-admin, on subscription renewals, through the authenticated WooCommerce REST API, or through other undefined order-creation paths.
+The plugin blocks matching active entries at classic checkout, Checkout Block, Store API checkout, Agentic Commerce checkout, and the pay-for-order page for an existing order before payment or final-order creation. WooCommerce may create temporary checkout drafts or sessions before that boundary. Buyers may browse and use the cart. It does not enforce the blacklist when staff create, edit, or manage orders in wp-admin, on subscription renewals, through the authenticated WooCommerce REST API, or through other undefined order-creation paths.
 
 The plugin does not implement its own checkout rate limiting or retain IP addresses, fingerprints, or request counters. Merchants may independently enable WooCommerce's Store API rate limiting.
 
@@ -99,7 +99,7 @@ Each Blacklist entry must use exactly one of these Match types: email, WooCommer
 - Email comparison ignores case and surrounding whitespace.
 - A customer ID is a positive integer.
 - An address comparison uses the normalized exact physical-delivery fields: street lines, city, state, postal code, and country.
-- Address canonicalization trims field values, collapses internal whitespace, compares values without case distinction, and uppercases the country. It does not infer equivalent abbreviations, accents, or postal-code formats.
+- Address canonicalization trims field values, collapses internal whitespace, compares values without case distinction, including non-ASCII letters, and uppercases the country. It does not infer equivalent abbreviations, accents, or postal-code formats.
 - Duplicate detection uses Match type and Canonical value.
 - Checkout enforcement evaluates every available identity value in the current checkout: email, authenticated WooCommerce customer ID, billing address, and shipping address.
 - An address is evaluated only when all of its required fields are available; incomplete addresses do not produce a partial address match.
@@ -113,6 +113,7 @@ The plugin must stop a matching active Buyer at storefront checkout before payme
 **Acceptance criteria**
 
 - A matching active entry prevents classic checkout, Checkout Block, Store API checkout, and Agentic Commerce checkout from completing payment or creating a final order.
+- A matching active entry prevents payment of an existing order on the pay-for-order page, including when staff created that order in wp-admin.
 - The plugin permits temporary checkout drafts or sessions created by WooCommerce before that boundary.
 - Browsing and cart use remain available.
 - An inactive entry does not block.
@@ -143,7 +144,7 @@ A Blacklist operator must be able to run a repeatable, manually initiated CSV im
 - UTF-8 files with or without a byte-order mark and with LF or CRLF line endings are accepted. Completely empty rows are ignored.
 - It supports `match_type`, `email`, `customer_id`, `address_line_1`, `address_line_2`, `city`, `state`, `postcode`, `country`, `reason`, and `status`; column order is arbitrary and unknown columns are ignored.
 - `match_type` is required and is `email`, `customer_id`, `billing_address`, or `shipping_address`.
-- Email rows require `email`; customer-ID rows require `customer_id`; address rows require `address_line_1`, `city`, `state`, `postcode`, and `country`, with `address_line_2` optional.
+- Email rows require `email`; customer-ID rows require `customer_id`; address rows require `address_line_1`, `city`, `postcode`, and `country`, with `state` and `address_line_2` optional.
 - A customer-ID row must reference an existing Customer. A row whose ID has no matching WordPress user is rejected with its row number and the reason `No Customer exists with ID <id>.`
 - A missing or blank `reason` becomes `Imported blacklist entry`.
 - `status` is optional. Its accepted values are `active` and `inactive`; a missing or blank value defaults to `active`.
