@@ -19,6 +19,21 @@ use WP_Buyer_Blacklist\Storage\Schema;
 final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerIdEntryFinder, ActiveEmailEntryFinder {
 
 	/**
+	 * Default maximum number of entries returned by list queries.
+	 */
+	public const DEFAULT_LIST_LIMIT = 500;
+
+	/**
+	 * Hard upper bound on entries returned by a single list query.
+	 */
+	public const MAX_LIST_LIMIT = 1000;
+
+	/**
+	 * Batch size for chunked identity existence lookups.
+	 */
+	private const IDENTITY_LOOKUP_BATCH_SIZE = 100;
+
+	/**
 	 * WordPress database connection.
 	 *
 	 * @var \wpdb
@@ -385,13 +400,62 @@ final class EntryRepository implements ActiveAddressEntryFinder, ActiveCustomerI
 	}
 
 	/**
+	 * Finds which of the given identities already exist in the blacklist table.
+	 *
+	 * Runs chunked queries over the unique (match_type, canonical_hash) key so
+	 * CSV validation does not execute one query per row.
+	 *
+	 * @param list<array{0: string, 1: string}> $identities Pairs of Match type and canonical hash.
+	 * @return array<string, true> Existing keys formatted as "{$match_type}:{$canonical_hash}".
+	 */
+	public function existing_identity_keys( array $identities ): array {
+		if ( array() === $identities ) {
+			return array();
+		}
+
+		$existing = array();
+		foreach ( array_chunk( $identities, self::IDENTITY_LOOKUP_BATCH_SIZE ) as $batch ) {
+			$conditions = array();
+			$values     = array();
+			foreach ( $batch as [ $match_type, $canonical_hash ] ) {
+				$conditions[] = '(match_type = %s AND canonical_hash = %s)';
+				$values[]     = $match_type;
+				$values[]     = $canonical_hash;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table name uses only the WordPress prefix; conditions hold only placeholders.
+			$query = $this->database->prepare( "SELECT match_type, canonical_hash FROM {$this->table_name} WHERE " . implode( ' OR ', $conditions ), $values );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query was prepared above.
+			$rows = $this->database->get_results( $query, ARRAY_A );
+			if ( ! is_array( $rows ) ) {
+				continue;
+			}
+			foreach ( $rows as $row ) {
+				$existing[ $row['match_type'] . ':' . $row['canonical_hash'] ] = true;
+			}
+		}
+
+		return $existing;
+	}
+
+	/**
 	 * Gets Blacklist entries in reverse creation order.
 	 *
+	 * @param int $limit  Maximum number of rows to return.
+	 * @param int $offset Number of rows to skip.
 	 * @return list<array<string, string>>
 	 */
-	public function all(): array {
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
-		$results = $this->database->get_results( "SELECT id, match_type, value, reason, is_active, created_at FROM {$this->table_name} ORDER BY created_at DESC, id DESC", ARRAY_A );
+	public function all( int $limit = self::DEFAULT_LIST_LIMIT, int $offset = 0 ): array {
+		$limit  = max( 1, min( self::MAX_LIST_LIMIT, $limit ) );
+		$offset = max( 0, $offset );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
+		$results = $this->database->get_results(
+			$this->database->prepare(
+				"SELECT id, match_type, value, reason, is_active, created_at FROM {$this->table_name} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
+				$limit,
+				$offset
+			),
+			ARRAY_A
+		);
 
 		return is_array( $results ) ? $results : array();
 	}

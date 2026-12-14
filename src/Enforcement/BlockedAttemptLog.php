@@ -15,6 +15,16 @@ use WP_Buyer_Blacklist\Storage\Schema;
 final class BlockedAttemptLog implements BlockedAttemptRecorder {
 
 	/**
+	 * Default maximum number of blocked attempts returned by list queries.
+	 */
+	public const DEFAULT_LIST_LIMIT = 100;
+
+	/**
+	 * Hard upper bound on blocked attempts returned by a single list query.
+	 */
+	public const MAX_LIST_LIMIT = 500;
+
+	/**
 	 * WordPress database connection.
 	 *
 	 * @var \wpdb
@@ -63,11 +73,23 @@ final class BlockedAttemptLog implements BlockedAttemptRecorder {
 	 * Gets Blocked attempts for an entry in reverse creation order.
 	 *
 	 * @param int $entry_id Entry identifier.
+	 * @param int $limit    Maximum number of rows to return.
+	 * @param int $offset   Number of rows to skip.
 	 * @return list<array<string, string>>
 	 */
-	public function blocked_attempts( int $entry_id ): array {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
-		$results = $this->database->get_results( $this->database->prepare( "SELECT id, identity_value, outcome, created_at FROM {$this->table_name} WHERE entry_id = %d ORDER BY created_at DESC, id DESC", $entry_id ), ARRAY_A );
+	public function blocked_attempts( int $entry_id, int $limit = self::DEFAULT_LIST_LIMIT, int $offset = 0 ): array {
+		$limit  = max( 1, min( self::MAX_LIST_LIMIT, $limit ) );
+		$offset = max( 0, $offset );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name uses only the WordPress table prefix.
+		$results = $this->database->get_results(
+			$this->database->prepare(
+				"SELECT id, identity_value, outcome, created_at FROM {$this->table_name} WHERE entry_id = %d ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
+				$entry_id,
+				$limit,
+				$offset
+			),
+			ARRAY_A
+		);
 
 		return is_array( $results ) ? $results : array();
 	}
