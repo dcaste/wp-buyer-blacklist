@@ -11,7 +11,11 @@ module.exports = {
 		...baseConfig.transform,
 		'\\.mjs$': baseConfig.transform[ '\\.[jt]sx?$' ],
 	},
-	// bin/test-integration.sh downloads WooCommerce, with its own tests, into .cache/.
-	testPathIgnorePatterns: [ ...( baseConfig.testPathIgnorePatterns ?? [ '/node_modules/' ] ), '<rootDir>/.cache/' ],
+	// bin/test-integration.sh downloads WooCommerce into .cache/, and tests/e2e/ runs under Playwright.
+	testPathIgnorePatterns: [
+		...( baseConfig.testPathIgnorePatterns ?? [ '/node_modules/' ] ),
+		'<rootDir>/.cache/',
+		'<rootDir>/tests/e2e/',
+	],
 	transformIgnorePatterns: [ 'node_modules/(?!(.*/)?(uuid|@wordpress)/)' ],
 };

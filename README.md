@@ -247,3 +247,16 @@ Arguments after `--` go to PHPUnit:
 ```sh
 DB_HOST=127.0.0.1:3307 composer test:integration -- --filter CheckoutEnforcementIntegrationTest
 ```
+
+### End-to-end checkout tests
+
+`npm run test:e2e` runs Playwright tests in a real Chromium browser against both classic checkout and the Checkout Block, verifying that a permitted Buyer completes checkout and a blacklisted Buyer sees the configured block message with no order created.
+
+Install Chromium once, then run the suite (needs a reachable MySQL server; the `wordpress_e2e` database is wiped on each run):
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+`bin/test-e2e.sh` downloads WordPress and WooCommerce into `.cache/test-env/`, provisions a clean site, starts PHP's built-in server on port `8889`, and runs Playwright. It accepts the same `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `WC_VERSION`, and `WC_PLUGIN_DIR` variables, plus `E2E_PORT`. Pass extra Playwright flags directly, for example `npm run test:e2e -- --headed`.
