@@ -2,14 +2,14 @@
 # This file is distributed under the MIT.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP Buyer Blacklist 1.0.0\n"
+"Project-Id-Version: WP Buyer Blacklist 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-buyer-blacklist\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-13T13:27:20+00:00\n"
+"POT-Creation-Date: 2026-12-14T16:55:44+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-buyer-blacklist\n"
@@ -30,13 +30,13 @@ msgid "Blocks specified Buyers from completing WooCommerce checkout."
 msgstr ""
 
 #. Author of the plugin
-#: wp-buyer-blacklist.php:10
+#: wp-buyer-blacklist.php:11
 msgid "Dax Castellón"
 msgstr ""
 
 #: src/Admin/AdminPage.php:71
 #: src/Admin/AdminPage.php:72
-#: src/Enrollment/CustomerScreen.php:89
+#: src/Enrollment/CustomerScreen.php:79
 #: src/Privacy/PersonalDataTools.php:60
 #: src/Privacy/PersonalDataTools.php:81
 #: src/Privacy/PersonalDataTools.php:114
@@ -45,26 +45,26 @@ msgstr ""
 msgid "Buyer Blacklist"
 msgstr ""
 
-#: src/Enrollment/CustomerScreen.php:203
+#: src/Enrollment/CustomerScreen.php:194
 #: src/Enrollment/EnrollmentPage.php:118
 #: src/Enrollment/OrderScreen.php:99
 msgid "You cannot enroll Blacklist entries."
 msgstr ""
 
-#: src/Enrollment/CustomerScreen.php:233
+#: src/Enrollment/CustomerScreen.php:224
 #: build/index.js:1
 msgid "Blacklist entry created."
 msgstr ""
 
-#: src/Enrollment/CustomerScreen.php:234
+#: src/Enrollment/CustomerScreen.php:225
 msgid "A Blacklist entry with that Match type and value already exists."
 msgstr ""
 
-#: src/Enrollment/CustomerScreen.php:235
+#: src/Enrollment/CustomerScreen.php:226
 msgid "The selected Match type has no usable current value for this Buyer."
 msgstr ""
 
-#: src/Enrollment/CustomerScreen.php:283
+#: src/Enrollment/CustomerScreen.php:274
 #: src/Enrollment/EnrollmentPage.php:58
 #: src/Enrollment/OrderScreen.php:68
 #: src/Enrollment/OrderScreen.php:87
@@ -74,80 +74,88 @@ msgstr ""
 msgid "Enroll in Blacklist"
 msgstr ""
 
-#: src/Entries/EntriesController.php:270
-#: src/ImportExport/CsvImport.php:203
+#: src/Enrollment/EnrollmentPage.php:126
+msgid "Choose Customers or Orders to enroll."
+msgstr ""
+
+#: src/Entries/EntriesController.php:313
+#: src/ImportExport/CsvImport.php:283
 msgid "Enter a valid email address."
 msgstr ""
 
-#: src/Entries/EntriesController.php:273
+#: src/Entries/EntriesController.php:317
 msgid "That email already has a Blacklist entry."
 msgstr ""
 
-#: src/Entries/EntriesController.php:275
+#: src/Entries/EntriesController.php:320
 msgid "Email entry created."
 msgstr ""
 
-#: src/Entries/EntriesController.php:298
-#: src/ImportExport/CsvImport.php:236
+#: src/Entries/EntriesController.php:343
+#: src/ImportExport/CsvImport.php:316
 msgid "Enter a complete address with a valid country."
 msgstr ""
 
-#: src/Entries/EntriesController.php:301
+#: src/Entries/EntriesController.php:347
 msgid "That address already has a Blacklist entry."
 msgstr ""
 
-#: src/Entries/EntriesController.php:304
+#: src/Entries/EntriesController.php:351
 msgid "Address entry created."
 msgstr ""
 
-#: src/Entries/EntriesController.php:336
+#: src/Entries/EntriesController.php:387
 #: src/Privacy/DossierController.php:86
 #: src/Privacy/DossierDownload.php:93
 msgid "The Blacklist entry could not be found."
 msgstr ""
 
-#: src/Entries/EntriesController.php:343
+#: src/Entries/EntriesController.php:394
 #: build/index.js:1
 msgid "No uniquely identified registered Buyer."
 msgstr ""
 
-#: src/Entries/EntriesController.php:359
+#: src/Entries/EntriesController.php:410
 msgid "A Blacklist entry identity cannot be changed. Deactivate it and create a replacement entry instead."
 msgstr ""
 
-#: src/Entries/EntriesController.php:362
+#: src/Entries/EntriesController.php:413
 msgid "Update either the reason or status in one request."
 msgstr ""
 
-#: src/Entries/EntriesController.php:373
+#: src/Entries/EntriesController.php:424
 msgid "Provide a reason or status to update."
 msgstr ""
 
-#: src/Entries/EntriesController.php:377
+#: src/Entries/EntriesController.php:428
 msgid "The Blacklist entry could not be updated."
 msgstr ""
 
-#: src/Entries/EntriesController.php:380
-#: assets/js/customer-dialogs.js:199
-#: assets/js/customer-dialogs.js:221
+#: src/Entries/EntriesController.php:431
+#: build/customer-dialogs.js:2
 #: build/index.js:1
 msgid "Blacklist entry updated."
 msgstr ""
 
-#: src/Entries/EntriesController.php:407
+#: src/Entries/EntriesController.php:458
 msgid "Confirm deletion before removing this Blacklist entry."
 msgstr ""
 
-#: src/Entries/EntriesController.php:410
+#: src/Entries/EntriesController.php:461
 msgid "The Blacklist entry could not be deleted."
 msgstr ""
 
-#: src/Entries/EntriesController.php:413
+#: src/Entries/EntriesController.php:464
 #: build/index.js:1
 msgid "Blacklist entry deleted."
 msgstr ""
 
-#: src/Entries/EntriesController.php:422
+#: src/Entries/EntriesController.php:473
+msgid "The Blacklist entry could not be saved. Try again."
+msgstr ""
+
+#: src/Entries/EntriesController.php:482
+#: build/index.js:1
 msgid "Enter a reason for this Blacklist entry."
 msgstr ""
 
@@ -158,57 +166,67 @@ msgstr ""
 msgid "You are not allowed to export Blacklist data."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:32
 #: src/ImportExport/CsvImport.php:42
+msgid "The CSV file exceeds the 2 MB size limit."
+msgstr ""
+
+#: src/ImportExport/CsvImport.php:46
+#: src/ImportExport/CsvImport.php:56
 msgid "The file must be a UTF-8 CSV file with a header row."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:48
+#: src/ImportExport/CsvImport.php:62
 msgid "The CSV header must include match_type."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:70
+#. translators: %d: Maximum number of rows allowed per CSV import.
+#: src/ImportExport/CsvImport.php:86
+#, php-format
+msgid "The CSV file exceeds the maximum of %d rows per import."
+msgstr ""
+
+#: src/ImportExport/CsvImport.php:91
 msgid "The row has more fields than its header."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:99
-#: src/ImportExport/ImportExportController.php:131
-#: src/ImportExport/ImportExportController.php:170
+#: src/ImportExport/CsvImport.php:120
+#: src/ImportExport/ImportExportController.php:154
+#: src/ImportExport/ImportExportController.php:199
 msgid "Duplicate entry."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:105
-#: src/ImportExport/ImportExportController.php:137
+#: src/ImportExport/CsvImport.php:126
+#: src/ImportExport/ImportExportController.php:160
 msgid "Imported blacklist entry"
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:184
+#: src/ImportExport/CsvImport.php:264
 msgid "Choose a valid status."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:215
+#: src/ImportExport/CsvImport.php:295
 msgid "Enter a positive Customer ID."
 msgstr ""
 
 #. translators: %d: Customer ID from the CSV row.
-#: src/ImportExport/CsvImport.php:219
+#: src/ImportExport/CsvImport.php:299
 #, php-format
 msgid "No Customer exists with ID %d."
 msgstr ""
 
-#: src/ImportExport/CsvImport.php:230
+#: src/ImportExport/CsvImport.php:310
 msgid "Choose a valid Match type."
 msgstr ""
 
-#: src/ImportExport/ImportExportController.php:157
+#: src/ImportExport/ImportExportController.php:183
 msgid "Validate the CSV file before importing it."
 msgstr ""
 
-#: src/ImportExport/ImportExportController.php:165
+#: src/ImportExport/ImportExportController.php:194
 msgid "The import stopped because of a technical failure."
 msgstr ""
 
-#: src/ImportExport/ImportExportController.php:178
+#: src/ImportExport/ImportExportController.php:206
 msgid "CSV import"
 msgstr ""
 
@@ -219,7 +237,7 @@ msgstr ""
 #: src/Privacy/PersonalDataTools.php:85
 #: templates/enrollment/customer-modal.php:21
 #: templates/enrollment/page.php:21
-#: assets/js/customer-dialogs.js:41
+#: build/customer-dialogs.js:1
 #: build/index.js:1
 msgid "Email"
 msgstr ""
@@ -235,6 +253,10 @@ msgstr ""
 #: src/Privacy/PersonalDataTools.php:93
 #: build/index.js:1
 msgid "Blocked attempts"
+msgstr ""
+
+#: src/Privacy/PersonalDataTools.php:143
+msgid "A Buyer Blacklist entry for this email could not be erased. Run the erasure again."
 msgstr ""
 
 #: src/Settings/BlacklistSettings.php:118
@@ -270,23 +292,22 @@ msgid "Enroll"
 msgstr ""
 
 #: templates/enrollment/customer-column-status.php:14
-#: assets/js/customer-dialogs.js:129
+#: build/customer-dialogs.js:3
 msgid "Blacklisted. This Buyer cannot place new orders."
 msgstr ""
 
 #: templates/enrollment/customer-column-status.php:14
-#: assets/js/customer-dialogs.js:133
+#: build/customer-dialogs.js:3
 msgid "This Buyer is blacklisted from placing new orders in your store."
 msgstr ""
 
 #: templates/enrollment/customer-column-status.php:14
-#: assets/js/customer-dialogs.js:123
+#: build/customer-dialogs.js:3
 msgid "Blacklisted"
 msgstr ""
 
 #: templates/enrollment/customer-column-status.php:14
-#: assets/js/customer-dialogs.js:100
-#: assets/js/customer-dialogs.js:124
+#: build/customer-dialogs.js:3
 #: build/index.js:1
 msgid "Inactive"
 msgstr ""
@@ -320,14 +341,14 @@ msgstr ""
 
 #: templates/enrollment/customer-modal.php:22
 #: templates/enrollment/page.php:21
-#: assets/js/customer-dialogs.js:43
+#: build/customer-dialogs.js:1
 #: build/index.js:1
 msgid "Billing address"
 msgstr ""
 
 #: templates/enrollment/customer-modal.php:23
 #: templates/enrollment/page.php:21
-#: assets/js/customer-dialogs.js:44
+#: build/customer-dialogs.js:1
 #: build/index.js:1
 msgid "Shipping address"
 msgstr ""
@@ -359,12 +380,16 @@ msgstr ""
 msgid "Save reason"
 msgstr ""
 
+#: templates/enrollment/customer-profile-row.php:12
+msgid "Blacklist entry"
+msgstr ""
+
 #: templates/enrollment/no-sources.php:10
 msgid "Select at least one Customer or Order to enroll."
 msgstr ""
 
 #: templates/enrollment/page.php:21
-#: assets/js/customer-dialogs.js:42
+#: build/customer-dialogs.js:1
 #: build/index.js:1
 msgid "Customer ID"
 msgstr ""
@@ -468,37 +493,42 @@ msgstr ""
 msgid "Reset to defaults"
 msgstr ""
 
-#: wp-buyer-blacklist.php:96
+#: wp-buyer-blacklist.php:120
 msgid "WP Buyer Blacklist requires WooCommerce. Blacklist operations are unavailable until WooCommerce is active."
 msgstr ""
 
 #. translators: %s: Match type name.
-#: assets/js/customer-dialogs.js:51
+#: build/customer-dialogs.js:2
 #, js-format
 msgid "%s (unavailable)"
 msgstr ""
 
 #. translators: 1: Match type, 2: entry value, 3: entry status.
-#: assets/js/customer-dialogs.js:95
+#: build/customer-dialogs.js:3
 #, js-format
 msgid "%1$s: %2$s (%3$s)"
 msgstr ""
 
-#: assets/js/customer-dialogs.js:99
+#: build/customer-dialogs.js:3
 #: build/index.js:1
 msgid "Active"
 msgstr ""
 
-#: assets/js/customer-dialogs.js:152
+#: build/customer-dialogs.js:3
 msgid "Deactivate"
 msgstr ""
 
-#: assets/js/customer-dialogs.js:153
+#: build/customer-dialogs.js:3
 msgid "Activate"
 msgstr ""
 
+#: build/customer-dialogs.js:3
+#: build/index.js:1
+msgid "Loading…"
+msgstr ""
+
 #. translators: 1: Buyer name, 2: Buyer ID.
-#: assets/js/customer-dialogs.js:163
+#: build/customer-dialogs.js:4
 #, js-format
 msgid "Current Buyer: %1$s (#%2$d)"
 msgstr ""
@@ -508,11 +538,7 @@ msgid "Choose a CSV file no larger than 5 MB."
 msgstr ""
 
 #: build/index.js:1
-msgid "Loading…"
-msgstr ""
-
-#: build/index.js:1
-msgid "This information could not be loaded."
+msgid "CSV import completed."
 msgstr ""
 
 #: build/index.js:1
@@ -575,10 +601,6 @@ msgstr ""
 #: build/index.js:1
 #, js-format
 msgid "%1$d valid, %2$d duplicate, %3$d rejected."
-msgstr ""
-
-#: build/index.js:1
-msgid "CSV import completed."
 msgstr ""
 
 #: build/index.js:1
@@ -645,6 +667,84 @@ msgstr ""
 
 #: build/index.js:1
 msgid "No imports have been recorded."
+msgstr ""
+
+#: build/index.js:1
+msgid "View and manage the details for this Blacklist entry."
+msgstr ""
+
+#: build/index.js:1
+msgid "Buyer details"
+msgstr ""
+
+#: build/index.js:1
+msgid "Not provided"
+msgstr ""
+
+#: build/index.js:1
+msgid "Add a note to help you remember why this Buyer was blacklisted."
+msgstr ""
+
+#: build/index.js:1
+msgid "Control whether this entry is actively blocking Buyers from placing orders."
+msgstr ""
+
+#: build/index.js:1
+msgid "Active Blacklist entry"
+msgstr ""
+
+#: build/index.js:1
+msgid "This entry is currently blocking matching Buyers."
+msgstr ""
+
+#: build/index.js:1
+msgid "This entry is not blocking matching Buyers."
+msgstr ""
+
+#: build/index.js:1
+msgid "Delete entry"
+msgstr ""
+
+#: build/index.js:1
+msgid "Permanently remove this entry from the Blacklist."
+msgstr ""
+
+#: build/index.js:1
+msgid "Export dossier"
+msgstr ""
+
+#: build/index.js:1
+msgid "Audit history"
+msgstr ""
+
+#. translators: %s: display name of the user who made the change.
+#: build/index.js:1
+#, js-format
+msgid "by %s"
+msgstr ""
+
+#: build/index.js:1
+msgid "System"
+msgstr ""
+
+#: build/index.js:1
+msgid "No Audit events yet."
+msgstr ""
+
+#: build/index.js:1
+msgid "No blocked attempts yet"
+msgstr ""
+
+#: build/index.js:1
+msgid "This Buyer has not triggered any blocked order attempts."
+msgstr ""
+
+#: build/index.js:1
+msgid "When this Buyer attempts to place an order, the attempt appears here."
+msgstr ""
+
+#: build/index.js:1
+msgid "This information could not be loaded."
 msgstr ""
 
 #: build/index.js:1
@@ -748,7 +848,7 @@ msgid "Enter the two-letter country code, such as US."
 msgstr ""
 
 #: build/index.js:1
-msgid "Add a reason for this Blacklist entry..."
+msgid "Add a reason for this Blacklist entry…"
 msgstr ""
 
 #: build/index.js:1
@@ -805,82 +905,8 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: build/index.js:1
-msgid "View and manage the details for this Blacklist entry."
-msgstr ""
-
-#: build/index.js:1
-msgid "Buyer details"
-msgstr ""
-
-#: build/index.js:1
-msgid "Not provided"
-msgstr ""
-
-#: build/index.js:1
-msgid "Add a note to help you remember why this Buyer was blacklisted."
-msgstr ""
-
-#: build/index.js:1
-msgid "Control whether this entry is actively blocking Buyers from placing orders."
-msgstr ""
-
-#: build/index.js:1
-msgid "Active Blacklist entry"
-msgstr ""
-
-#: build/index.js:1
-msgid "This entry is currently blocking matching Buyers."
-msgstr ""
-
-#: build/index.js:1
-msgid "This entry is not blocking matching Buyers."
-msgstr ""
-
 #. translators: %s: the Blacklist entry value, such as an email address.
 #: build/index.js:1
 #, js-format
 msgid "Delete %s? This cannot be undone."
-msgstr ""
-
-#: build/index.js:1
-msgid "Delete entry"
-msgstr ""
-
-#: build/index.js:1
-msgid "Permanently remove this entry from the Blacklist."
-msgstr ""
-
-#: build/index.js:1
-msgid "Export dossier"
-msgstr ""
-
-#: build/index.js:1
-msgid "Audit history"
-msgstr ""
-
-#. translators: %s: display name of the user who made the change.
-#: build/index.js:1
-#, js-format
-msgid "by %s"
-msgstr ""
-
-#: build/index.js:1
-msgid "System"
-msgstr ""
-
-#: build/index.js:1
-msgid "No Audit events yet."
-msgstr ""
-
-#: build/index.js:1
-msgid "No blocked attempts yet"
-msgstr ""
-
-#: build/index.js:1
-msgid "This Buyer has not triggered any blocked order attempts."
-msgstr ""
-
-#: build/index.js:1
-msgid "When this Buyer attempts to place an order, the attempt appears here."
 msgstr ""

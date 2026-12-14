@@ -150,7 +150,7 @@ final class CustomerScreen {
 		$asset_path = WP_BUYER_BLACKLIST_DIR . 'build/customer-dialogs.asset.php';
 		$asset      = file_exists( $asset_path ) ? require $asset_path : array(
 			'dependencies' => array( 'wp-api-fetch', 'wp-i18n' ),
-			'version'      => '1.0.0',
+			'version'      => '1.1.0',
 		);
 
 		wp_enqueue_script(

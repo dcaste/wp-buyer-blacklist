@@ -8,3 +8,5 @@ tests/wp-tests-config.php
 .cache/
 /playwright-report/
 /test-results/
+pnpm-lock.yaml
+pnpm-workspace.yaml
