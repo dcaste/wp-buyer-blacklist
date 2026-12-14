@@ -7,6 +7,7 @@
  * Requires at least: 6.9
  * Requires PHP: 8.3
  * Requires Plugins: woocommerce
+ * WC requires at least: 10.8
  * Author: Dax Castellón
  * License: MIT
  * License URI: https://opensource.org/licenses/MIT

@@ -44,6 +44,9 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --no-progress
 
+      - name: Version consistency
+        run: bash bin/check-version.sh
+
       - name: Lint
         run: composer lint
 
