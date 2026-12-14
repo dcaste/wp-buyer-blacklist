@@ -152,12 +152,18 @@ final class ImportExportController {
 	 */
 	public function confirm_csv_import( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$token  = (string) $request->get_param( 'token' );
-		$result = get_transient( $this->csv_import_transient_key( $token ) );
-		if ( ! is_array( $result ) || ! isset( $result['accepted'], $result['duplicates'], $result['rejected'] ) ) {
+		$key    = $this->csv_import_transient_key( $token );
+		$result = get_transient( $key );
+		// Deleting the token first means only one request can use it: a second
+		// confirmation sent at the same time finds nothing left to delete.
+		if ( ! is_array( $result ) || ! isset( $result['accepted'], $result['duplicates'], $result['rejected'] ) || ! delete_transient( $key ) ) {
 			return new WP_Error( 'wp_buyer_blacklist_invalid_import', __( 'Validate the CSV file before importing it.', 'wp-buyer-blacklist' ), array( 'status' => 400 ) );
 		}
 
-		$created = 0;
+		// Rows that turn out to be duplicates during the import move from
+		// accepted to duplicates, so count the rows before that happens.
+		$entries_found = count( $result['accepted'] ) + count( $result['duplicates'] ) + count( $result['rejected'] );
+		$created       = 0;
 		foreach ( array_chunk( $result['accepted'], 100 ) as $batch ) {
 			foreach ( $batch as $entry ) {
 				$status = $this->entries->create_imported( $entry );
@@ -174,8 +180,8 @@ final class ImportExportController {
 				++$created;
 			}
 		}
-		delete_transient( $this->csv_import_transient_key( $token ) );
-		$this->import_history->record_import( (string) ( $result['file_name'] ?? __( 'CSV import', 'wp-buyer-blacklist' ) ), count( $result['accepted'] ) + count( $result['duplicates'] ) + count( $result['rejected'] ), $created, count( $result['duplicates'] ), count( $result['rejected'] ) );
+		$file_name = isset( $result['file_name'] ) && '' !== $result['file_name'] ? (string) $result['file_name'] : __( 'CSV import', 'wp-buyer-blacklist' );
+		$this->import_history->record_import( $file_name, $entries_found, $created, count( $result['duplicates'] ), count( $result['rejected'] ) );
 
 		return new WP_REST_Response( $this->csv_import_result( $result, '', $created ) );
 	}
