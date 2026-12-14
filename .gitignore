@@ -4,4 +4,7 @@ composer.lock
 tests/wp-tests-config.php
 .phpunit.result.cache
 /dist/
+/build/
 .cache/
+/playwright-report/
+/test-results/

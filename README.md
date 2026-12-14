@@ -49,9 +49,7 @@ WordPress does not announce new versions of a plugin installed this way. To upda
 
 ### From source
 
-Clone the repository into `wp-content/plugins/wp-buyer-blacklist` and activate it on the **Plugins** screen.
-
-The built admin app in `build/` is committed, so a fresh clone works without a build step. If you change anything under `assets/admin/`, rebuild it:
+Clone the repository into `wp-content/plugins/wp-buyer-blacklist`, build the admin app, and activate the plugin on the **Plugins** screen:
 
 ```sh
 npm install
@@ -162,11 +160,12 @@ Select **Save changes** to save. **Reset to defaults** asks for confirmation, th
 
 **Every identity at checkout is checked.** The plugin checks the billing email, the logged-in Customer ID, the billing address and the shipping address. Any active match blocks the order. An inactive entry never blocks.
 
-**Only storefront checkout is blocked.** The plugin blocks classic checkout, the Checkout block, Store API checkout, and Agentic Commerce checkout when your WooCommerce version provides it. It also blocks payment of an existing order on the pay-for-order page, even when staff created that order. It does not block:
+**Only storefront checkout is blocked.** The plugin blocks classic checkout, the Checkout block (including express payment methods that submit through Store API), Store API checkout, and Agentic Commerce checkout when your WooCommerce version provides it. It also blocks payment of an existing order on the pay-for-order page, even when staff created that order. It does not block:
 
 - orders that staff create or edit in wp-admin,
 - subscription renewals,
 - orders created through the authenticated WooCommerce REST API,
+- express payment buttons that create or capture orders through gateway-specific endpoints outside Store API and classic checkout (such as product- or cart-page express buttons or PayPal Buttons),
 - any other way of creating an order.
 
 WooCommerce may still create a draft order during checkout. The plugin stops the checkout before payment and before a final order exists.
@@ -221,7 +220,7 @@ npm test
 npm run build
 ```
 
-`composer lint` runs PHP_CodeSniffer with [WordPress-Extra](https://github.com/WordPress/WordPress-Coding-Standards). `composer lint:fix` applies its automatic fixes. `npm run build` compiles the admin app from `assets/admin/` into `build/`. Commit the rebuilt files with your change.
+`composer lint` runs PHP_CodeSniffer with [WordPress-Extra](https://github.com/WordPress/WordPress-Coding-Standards). `composer lint:fix` applies its automatic fixes. `npm run build` compiles the admin app from `assets/admin/` into `build/` (which is gitignored and rebuilt during CI and release packaging).
 
 ### Integration tests
 
@@ -248,3 +247,16 @@ Arguments after `--` go to PHPUnit:
 ```sh
 DB_HOST=127.0.0.1:3307 composer test:integration -- --filter CheckoutEnforcementIntegrationTest
 ```
+
+### End-to-end checkout tests
+
+`npm run test:e2e` runs Playwright tests in a real Chromium browser against both classic checkout and the Checkout Block, verifying that a permitted Buyer completes checkout and a blacklisted Buyer sees the configured block message with no order created.
+
+Install Chromium once, then run the suite (needs a reachable MySQL server; the `wordpress_e2e` database is wiped on each run):
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+`bin/test-e2e.sh` downloads WordPress and WooCommerce into `.cache/test-env/`, provisions a clean site, starts PHP's built-in server on port `8889`, and runs Playwright. It accepts the same `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `WC_VERSION`, and `WC_PLUGIN_DIR` variables, plus `E2E_PORT`. Pass extra Playwright flags directly, for example `npm run test:e2e -- --headed`.

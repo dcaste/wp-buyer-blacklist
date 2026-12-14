@@ -12,12 +12,14 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 require_once __DIR__ . '/autoload.php';
 
-( static function (): void {
-	if ( ! get_option( 'wp_buyer_blacklist_delete_data_on_uninstall', false ) ) {
-		return;
+\WP_Buyer_Blacklist\Storage\Schema::for_each_site(
+	static function (): void {
+		if ( ! get_option( 'wp_buyer_blacklist_delete_data_on_uninstall', false ) ) {
+			return;
+		}
+
+		global $wpdb;
+
+		( new \WP_Buyer_Blacklist\Storage\Schema( $wpdb ) )->uninstall();
 	}
-
-	global $wpdb;
-
-	( new \WP_Buyer_Blacklist\Storage\Schema( $wpdb ) )->uninstall();
-} )();
+);

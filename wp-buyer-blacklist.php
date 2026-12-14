@@ -25,28 +25,51 @@ define( 'WP_BUYER_BLACKLIST_URL', plugin_dir_url( __FILE__ ) );
 require_once __DIR__ . '/autoload.php';
 
 /**
- * Creates plugin database tables when WooCommerce is available.
+ * Creates plugin database tables for the current site when WooCommerce is available.
  *
  * @return void
  */
-function wp_buyer_blacklist_activate(): void {
-	if ( ! class_exists( 'WooCommerce' ) ) {
-		return;
-	}
-
+function wp_buyer_blacklist_activate_site(): void {
 	global $wpdb;
 
 	( new \WP_Buyer_Blacklist\Storage\Schema( $wpdb ) )->install();
 	\WP_Buyer_Blacklist\Enforcement\BlockedAttemptRetention::schedule();
+}
+
+/**
+ * Creates plugin database tables when WooCommerce is available.
+ *
+ * @param bool $network_wide Whether the plugin is being network-activated on multisite.
+ * @return void
+ */
+function wp_buyer_blacklist_activate( bool $network_wide = false ): void {
+	if ( ! class_exists( 'WooCommerce' ) ) {
+		return;
+	}
+
+	if ( $network_wide && is_multisite() ) {
+		\WP_Buyer_Blacklist\Storage\Schema::for_each_site( 'wp_buyer_blacklist_activate_site' );
+		return;
+	}
+
+	wp_buyer_blacklist_activate_site();
 }
 register_activation_hook( __FILE__, 'wp_buyer_blacklist_activate' );
 
 /**
  * Stops scheduled work. Deactivation keeps all plugin data.
  *
+ * @param bool $network_wide Whether the plugin is being network-deactivated on multisite.
  * @return void
  */
-function wp_buyer_blacklist_deactivate(): void {
+function wp_buyer_blacklist_deactivate( bool $network_wide = false ): void {
+	if ( $network_wide && is_multisite() ) {
+		\WP_Buyer_Blacklist\Storage\Schema::for_each_site(
+			array( \WP_Buyer_Blacklist\Enforcement\BlockedAttemptRetention::class, 'unschedule' )
+		);
+		return;
+	}
+
 	\WP_Buyer_Blacklist\Enforcement\BlockedAttemptRetention::unschedule();
 }
 register_deactivation_hook( __FILE__, 'wp_buyer_blacklist_deactivate' );

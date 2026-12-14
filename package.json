@@ -1,11 +1,15 @@
 {
   "private": true,
   "scripts": {
-    "build": "wp-scripts build assets/admin/index.tsx --output-path=build --output-filename=index.js",
+    "build": "wp-scripts build index=assets/admin/index.tsx customer-dialogs=assets/admin/customer-dialogs.ts --output-path=build",
+    "format": "wp-scripts format assets/admin",
+    "lint:js": "wp-scripts lint-js assets/admin",
     "test": "wp-scripts test-unit-js --runInBand",
+    "test:e2e": "bash bin/test-e2e.sh",
     "test:unit": "npm test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@wordpress/a11y": "^5.1.0",
     "@wordpress/api-fetch": "^8.1.0",

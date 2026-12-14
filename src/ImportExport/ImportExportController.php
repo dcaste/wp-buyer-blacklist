@@ -107,6 +107,19 @@ final class ImportExportController {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_import_history' ),
 				'permission_callback' => array( $this->operator_access, 'can_manage_entries' ),
+				'args'                => array(
+					'page'     => array(
+						'type'    => 'integer',
+						'default' => 1,
+						'minimum' => 1,
+					),
+					'per_page' => array(
+						'type'    => 'integer',
+						'default' => ImportHistory::DEFAULT_LIST_LIMIT,
+						'minimum' => 1,
+						'maximum' => ImportHistory::MAX_LIST_LIMIT,
+					),
+				),
 			)
 		);
 	}
@@ -118,14 +131,24 @@ final class ImportExportController {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function validate_csv_import( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$csv                = (string) $request->get_param( 'csv' );
+		$existing_customers = $this->existing_customer_ids( CsvImport::customer_ids( $csv ) );
+
 		try {
-			$result = CsvImport::validate( (string) $request->get_param( 'csv' ), WC()->countries->get_countries(), static fn( int $customer_id ): bool => false !== get_userdata( $customer_id ) );
+			$result = CsvImport::validate( $csv, WC()->countries->get_countries(), static fn( int $customer_id ): bool => isset( $existing_customers[ $customer_id ] ) );
 		} catch ( InvalidArgumentException $exception ) {
 			return new WP_Error( 'wp_buyer_blacklist_invalid_csv', $exception->getMessage(), array( 'status' => 400 ) );
 		}
 
+		$identities = array();
+		foreach ( $result['accepted'] as $entry ) {
+			$identities[] = array( $entry['match_type'], $entry['canonical_hash'] );
+		}
+		$existing_entries = $this->entries->existing_identity_keys( $identities );
+
 		foreach ( $result['accepted'] as $index => $entry ) {
-			if ( $this->entries->exists( $entry['match_type'], $entry['canonical_hash'] ) ) {
+			$key = $entry['match_type'] . ':' . $entry['canonical_hash'];
+			if ( isset( $existing_entries[ $key ] ) ) {
 				$result['duplicates'][] = array(
 					'row'    => $entry['row'],
 					'reason' => __( 'Duplicate entry.', 'wp-buyer-blacklist' ),
@@ -215,11 +238,44 @@ final class ImportExportController {
 	}
 
 	/**
+	 * Batch-checks which candidate Customer IDs exist as WordPress users.
+	 *
+	 * @param int[] $customer_ids Candidate user IDs.
+	 * @return array<int, true> Map of existing user IDs.
+	 */
+	private function existing_customer_ids( array $customer_ids ): array {
+		if ( array() === $customer_ids ) {
+			return array();
+		}
+
+		$existing = array();
+		foreach ( array_chunk( $customer_ids, 500 ) as $batch ) {
+			$found = get_users(
+				array(
+					'include' => $batch,
+					'fields'  => 'ID',
+					'number'  => count( $batch ),
+				)
+			);
+			foreach ( $found as $user_id ) {
+				$existing[ (int) $user_id ] = true;
+			}
+		}
+
+		return $existing;
+	}
+
+	/**
 	 * Gets protected import history.
 	 *
+	 * @param WP_REST_Request $request Request.
 	 * @return list<array<string, string>>
 	 */
-	public function get_import_history(): array {
-		return $this->import_history->recent_imports();
+	public function get_import_history( WP_REST_Request $request ): array {
+		$per_page = (int) ( $request->get_param( 'per_page' ) ?? ImportHistory::DEFAULT_LIST_LIMIT );
+		$per_page = max( 1, min( ImportHistory::MAX_LIST_LIMIT, $per_page ) );
+		$page     = max( 1, (int) ( $request->get_param( 'page' ) ?? 1 ) );
+
+		return $this->import_history->recent_imports( $per_page, ( $page - 1 ) * $per_page );
 	}
 }

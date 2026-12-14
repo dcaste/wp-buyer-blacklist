@@ -26,5 +26,8 @@
 /phpcs.xml.dist
 /phpunit.integration.xml.dist
 /phpunit.xml.dist
+/playwright.config.js
+/playwright-report/
+/test-results/
 /tests/
 /vendor/

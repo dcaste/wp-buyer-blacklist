@@ -102,9 +102,17 @@ If you rename the job, update the required check in the ruleset too.
 - [ ] Squash merge when accepted
 - [ ] Do **not** touch `main`
 
+## Build output policy
+
+Compiled frontend assets under `build/` are **not tracked in version control** (`/build/` is listed in `.gitignore`). Tracking the compiled bundle adds large generated diffs to every frontend pull request and causes avoidable merge conflicts.
+
+- **Local development:** run `npm install && npm run build` on a fresh clone to generate `build/` before opening the admin page.
+- **CI:** the **JS** job fails if any file under `build/` is tracked in git, then runs `npm run build` and verifies the bundle files are produced. The **Integration** job builds `build/` before running PHPUnit.
+- **Releases:** `bin/build-zip.sh` runs `npm run build` before creating the release ZIP so the archive always ships with a fresh compiled bundle.
+
 ## Releases
 
 1. On an issue branch from `dev`, set the version in the `Version:` header of `wp-buyer-blacklist.php` and in the fallback in `src/Admin/AdminPage.php`, and add the version to `CHANGELOG.md`. Also update `Stable tag` and the changelog in `readme.txt`, which ships in the ZIP. Run `npm run build`, then `composer make-pot` to refresh the translation template. `bin/check-version.sh` checks that all five places agree; CI runs it on every pull request and fails if they don't. Merge it into `dev` like any other change.
 2. The maintainer merges `dev` into `main`.
-3. On `main`, run `bin/build-zip.sh`. It builds `dist/wp-buyer-blacklist-<version>.zip` from the files not listed in `.distignore`. It stops if `build/` or `assets/admin/` has uncommitted changes.
+3. On `main`, run `bin/build-zip.sh`. It stops if `assets/admin/` has uncommitted changes, runs `npm run build`, and builds `dist/wp-buyer-blacklist-<version>.zip` from the files not listed in `.distignore`.
 4. Tag the merge commit `v<version>` and create a GitHub release with the ZIP attached.
