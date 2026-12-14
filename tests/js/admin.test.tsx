@@ -355,3 +355,101 @@ test( 'marks the reason of a new entry as required', async () => {
 	expect( container.querySelector( 'label[for="wp-buyer-blacklist-reason"]' )?.textContent ).toBe( 'Reason' );
 	container.remove();
 } );
+
+describe( 'entry state across the page', () => {
+	const setValue = ( element: HTMLTextAreaElement | HTMLSelectElement, value: string ) => {
+		const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLTextAreaElement.prototype;
+		Object.getOwnPropertyDescriptor( prototype, 'value' )?.set?.call( element, value );
+		element.dispatchEvent( new Event( element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true } ) );
+	};
+	const button = ( container: HTMLElement, text: string ) => Array.from( container.querySelectorAll( 'button' ) ).find( ( element ) => element.textContent === text ) as HTMLButtonElement;
+	// Earlier tests leave calls on the shared apiFetch mock.
+	beforeEach( () => { ( apiFetch as jest.Mock ).mockClear(); } );
+
+	test( 'keeps the add form reason when an entry is managed', async () => {
+		mockApi( { '/wp-buyer-blacklist/v1/email-entries': () => Promise.resolve( twoEntries ) } );
+		const container = await renderApp();
+		const addReason = container.querySelector( '#wp-buyer-blacklist-reason' ) as HTMLTextAreaElement;
+		await act( async () => { setValue( addReason, 'Unsaved note' ); } );
+		await act( async () => { manage( container, 'first@example.com' ); } );
+		expect( addReason.value ).toBe( 'Unsaved note' );
+		expect( ( container.querySelector( '#wp-buyer-blacklist-edit-reason' ) as HTMLTextAreaElement ).value ).toBe( 'First' );
+		container.remove();
+	} );
+
+	test( 'returns to a page that exists when a filter shrinks the list', async () => {
+		mockApi( { '/wp-buyer-blacklist/v1/email-entries': () => Promise.resolve( Array.from( { length: 21 }, ( _, index ) => ( { id: String( index ), value: `buyer${ index }@example.com`, reason: 'Test entry', is_active: index === 0 ? '0' : '1', match_type: 'email', created_at: '' } ) ) ) } );
+		const container = await renderApp();
+		await act( async () => { button( container, 'Next' ).click(); } );
+		expect( container.textContent ).toContain( '2 of 2' );
+		await act( async () => { setValue( container.querySelector( '#wp-buyer-blacklist-status-filter' ) as HTMLSelectElement, 'inactive' ); } );
+		expect( container.textContent ).toContain( '1 of 1' );
+		expect( container.querySelectorAll( 'tbody tr' ) ).toHaveLength( 1 );
+		expect( button( container, 'Next' ).disabled ).toBe( true );
+		container.remove();
+	} );
+
+	test( 'opens the dialog without Invoker Commands support', async () => {
+		mockApi( { '/wp-buyer-blacklist/v1/email-entries': () => Promise.resolve( twoEntries ) } );
+		const showModal = jest.fn( function ( this: HTMLDialogElement ) { this.setAttribute( 'open', '' ); } );
+		Object.defineProperty( HTMLDialogElement.prototype, 'showModal', { configurable: true, value: showModal } );
+		const container = await renderApp();
+		await act( async () => { manage( container, 'first@example.com' ); } );
+		expect( showModal ).toHaveBeenCalledTimes( 1 );
+		delete ( HTMLDialogElement.prototype as Partial< HTMLDialogElement > ).showModal;
+		container.remove();
+	} );
+
+	test( 'does not save an empty reason', async () => {
+		mockApi( { '/wp-buyer-blacklist/v1/email-entries': () => Promise.resolve( twoEntries ) } );
+		const container = await renderApp();
+		await act( async () => { manage( container, 'first@example.com' ); } );
+		await act( async () => { setValue( container.querySelector( '#wp-buyer-blacklist-edit-reason' ) as HTMLTextAreaElement, '   ' ); } );
+		await act( async () => { ( container.querySelector( '#wpbb-entry-reason-form' ) as HTMLFormElement ).dispatchEvent( new Event( 'submit', { bubbles: true, cancelable: true } ) ); } );
+		expect( apiFetch ).not.toHaveBeenCalledWith( expect.objectContaining( { method: 'PATCH' } ) );
+		expect( container.querySelector( 'dialog .wpbb-entry-dialog-notice' )?.textContent ).toBe( 'Enter a reason for this Blacklist entry.' );
+		container.remove();
+	} );
+
+	test( 'refreshes the summary after a status change', async () => {
+		let active = 2;
+		mockApi( {
+			'/wp-buyer-blacklist/v1/email-entries': () => Promise.resolve( twoEntries ),
+			'/wp-buyer-blacklist/v1/email-entries/1': () => Promise.resolve( [] ),
+			'/wp-buyer-blacklist/v1/entry-summary': () => Promise.resolve( { total_entries: 2, active_entries: active, inactive_entries: 2 - active, blocked_attempts: 0 } ),
+		} );
+		const container = await renderApp();
+		await act( async () => { manage( container, 'first@example.com' ); } );
+		active = 1;
+		await act( async () => { ( container.querySelector( '.wpbb-entry-active-toggle' ) as HTMLButtonElement ).click(); } );
+		const tiles = Array.from( container.querySelectorAll( '.wpbb-summary strong' ) ).map( ( tile ) => tile.textContent );
+		expect( tiles ).toEqual( [ '2', '1', '1', '0' ] );
+		container.remove();
+	} );
+
+	test( 'refreshes import history after an import and blocks a second confirmation while it runs', async () => {
+		let finish: ( value: unknown ) => void = () => {};
+		mockApi( {
+			'/wp-buyer-blacklist/v1/csv-import/validate': () => Promise.resolve( { token: 'token', valid: 1, created: null, duplicates: [], rejected: [] } ),
+			'/wp-buyer-blacklist/v1/csv-import/confirm': () => new Promise( ( resolve ) => { finish = resolve; } ),
+		} );
+		const container = document.createElement( 'div' );
+		container.id = 'wp-buyer-blacklist-admin';
+		container.dataset.tab = 'import-export';
+		document.body.append( container );
+		await act( async () => { createRoot( container ).render( <App /> ); } );
+		const fileInput = container.querySelector( 'input[type="file"]' ) as HTMLInputElement;
+		Object.defineProperty( fileInput, 'files', { value: [ { name: 'entries.csv', size: 42, text: () => Promise.resolve( 'match_type,email\nemail,buyer@example.com\n' ) } ] } );
+		await act( async () => { fileInput.dispatchEvent( new Event( 'change', { bubbles: true } ) ); } );
+		( apiFetch as jest.Mock ).mockClear();
+
+		await act( async () => { button( container, 'Confirm import' ).click(); } );
+		expect( button( container, 'Confirm import' ).disabled ).toBe( true );
+		await act( async () => { finish( { token: '', valid: 1, created: 1, duplicates: [], rejected: [] } ); } );
+
+		const paths = ( apiFetch as jest.Mock ).mock.calls.map( ( [ options ] ) => options.path );
+		expect( paths.filter( ( path ) => path === '/wp-buyer-blacklist/v1/csv-import/confirm' ) ).toHaveLength( 1 );
+		expect( paths ).toContain( '/wp-buyer-blacklist/v1/import-history' );
+		container.remove();
+	} );
+} );
