@@ -21,7 +21,7 @@ The one identifier category used by a Blacklist entry: email, WooCommerce custom
 _Avoid_: Identifier combination, matching rule, signal set
 
 **Canonical value**:
-The normalized value of a Blacklist entry's Match type used for comparison and duplicate detection.
+The normalized value of a Blacklist entry's Match type used for comparison and duplicate detection. For emails, normalization trims surrounding whitespace and lowercases only; plus-addressing (`+tag`) and dotted local-part variants remain distinct identities.
 _Avoid_: Raw value, normalized identifier
 
 **Address**:
@@ -37,5 +37,5 @@ A record of an administrative action affecting blacklist data or settings. It is
 _Avoid_: Log message, buyer notification
 
 **Enforcement boundary**:
-The purchase point where an active matching entry is evaluated: the classic checkout, Checkout Block, Store API, Agentic Commerce checkout, or the pay-for-order page for an existing order. It prevents payment and final-order creation, while allowing any temporary checkout state required by WooCommerce.
+The purchase point where an active matching entry is evaluated: the classic checkout, Checkout Block (including express payment methods that submit through Store API), Store API, Agentic Commerce checkout, or the pay-for-order page for an existing order. It prevents payment and final-order creation, while allowing any temporary checkout state required by WooCommerce. Express payment buttons that create or capture orders through gateway-specific endpoints outside Store API and classic checkout are outside this boundary.
 _Avoid_: Checkout type, request source, order-creation hook
