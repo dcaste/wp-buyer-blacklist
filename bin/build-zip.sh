@@ -20,7 +20,7 @@ fi
 
 npm run build
 
-if [ ! -f build/index.js ] || [ ! -f build/index.asset.php ]; then
+if [ ! -f build/index.js ] || [ ! -f build/index.asset.php ] || [ ! -f build/customer-dialogs.js ] || [ ! -f build/customer-dialogs.asset.php ]; then
 	echo "build/ output is missing after npm run build." >&2
 	exit 1
 fi

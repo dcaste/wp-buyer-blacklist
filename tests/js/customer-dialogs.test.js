@@ -2,6 +2,10 @@
  * Tests the Users-list dialog script.
  */
 
+jest.mock( '@wordpress/api-fetch', () => ( ...args ) =>
+	globalThis.wp.apiFetch( ...args )
+);
+
 const buyer = {
 	id: 7,
 	name: 'Test Buyer',
@@ -54,7 +58,7 @@ describe( 'customer dialogs', () => {
 	it( 'binds the Enroll button once the page has loaded', () => {
 		window.wp = { i18n: require( '@wordpress/i18n' ) };
 		// The footer script runs before WordPress prints the dialogs.
-		require( '../../assets/js/customer-dialogs' );
+		require( '../../assets/admin/customer-dialogs' );
 		document.body.innerHTML = dialogs;
 		document.dispatchEvent( new window.Event( 'DOMContentLoaded' ) );
 
@@ -99,7 +103,7 @@ describe( 'customer dialogs', () => {
 			i18n: require( '@wordpress/i18n' ),
 			apiFetch: jest.fn( () => Promise.resolve( { buyer: null } ) ),
 		};
-		require( '../../assets/js/customer-dialogs' );
+		require( '../../assets/admin/customer-dialogs' );
 		document.body.innerHTML = `<td>
 			<span class="wp-buyer-blacklist-status-badge is-active" tabindex="0" aria-label="Blacklisted." data-wpbb-tooltip="Blacklisted.">Blacklisted</span><br>
 			<button type="button" class="wp-buyer-blacklist-manage-customer" data-entries='${ JSON.stringify(
@@ -161,7 +165,7 @@ describe( 'customer dialogs', () => {
 					: Promise.resolve( { buyer: null } )
 			),
 		};
-		require( '../../assets/js/customer-dialogs' );
+		require( '../../assets/admin/customer-dialogs' );
 		document.body.innerHTML = `<button type="button" class="wp-buyer-blacklist-manage-customer" data-entries='${ JSON.stringify(
 			entries
 		) }'>Manage</button>${ dialogs }`;
@@ -206,7 +210,7 @@ describe( 'customer dialogs', () => {
 	];
 	const openManage = ( entries, apiFetch ) => {
 		window.wp = { i18n: require( '@wordpress/i18n' ), apiFetch };
-		require( '../../assets/js/customer-dialogs' );
+		require( '../../assets/admin/customer-dialogs' );
 		document.body.innerHTML = `<button type="button" class="wp-buyer-blacklist-manage-customer" data-entries='${ entries }'>Manage</button>${ dialogs }`;
 		document.dispatchEvent( new window.Event( 'DOMContentLoaded' ) );
 		document.querySelector( '.wp-buyer-blacklist-manage-customer' ).click();
@@ -215,7 +219,7 @@ describe( 'customer dialogs', () => {
 
 	it( 'selects the first available Match type when email is unavailable', () => {
 		window.wp = { i18n: require( '@wordpress/i18n' ) };
-		require( '../../assets/js/customer-dialogs' );
+		require( '../../assets/admin/customer-dialogs' );
 		const noEmail = {
 			...buyer,
 			match_types: { ...buyer.match_types, email: false },
