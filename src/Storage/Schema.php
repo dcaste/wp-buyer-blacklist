@@ -19,7 +19,7 @@ final class Schema {
 	/**
 	 * Current database schema version.
 	 */
-	private const DATABASE_VERSION = '6';
+	public const DATABASE_VERSION = '6';
 
 	/**
 	 * Blacklist entries table, without the WordPress prefix.
