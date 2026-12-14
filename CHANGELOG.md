@@ -10,11 +10,12 @@
 
 ### Changed
 
-- Address matching folds case for non-ASCII letters, and the state is optional.
+- Address matching folds case for non-ASCII letters, and the state is optional. Stored address entries are rewritten on update so they keep matching.
+- The plugin header declares WooCommerce 10.8 as the minimum version.
 - The Customer profile shows the Blacklist row in its own form table.
 - The Users column and the Buyer lookup no longer scan whole tables, and the Blocked attempts list and CSV queries are bounded. A new `created_at` index on Blocked attempts is added on update.
 - Data removal on uninstall runs from `uninstall.php`.
-- The documentation states that checkout enforcement fails open when a check errors, and that express payments and email aliases are outside the Enforcement boundary.
+- The documentation states that checkout enforcement fails open when a check errors, and which express payment buttons and email aliases fall outside the Enforcement boundary.
 
 ### Fixed
 
