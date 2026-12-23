@@ -9,7 +9,7 @@
     "test:unit": "npm test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@wordpress/a11y": "^5.1.0",
     "@wordpress/api-fetch": "^8.1.0",
